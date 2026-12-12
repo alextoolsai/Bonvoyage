@@ -12,6 +12,7 @@ import { daysInclusive, formatShortDate, isValidISODate } from '../lib/dates';
 import { PLACE_COLORS } from '../lib/places';
 import type { Place } from '../lib/types';
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
+import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, type Backup } from '../db/backup';
 
 export function Menu({ data }: { data: TripData }) {
   const navigate = useNavigate();
@@ -22,6 +23,30 @@ export function Menu({ data }: { data: TripData }) {
   const [theme, setTheme] = useState<ThemePref>(getThemePref);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [editPlace, setEditPlace] = useState<Place | 'new' | null>(null);
+  const lastBackup = useLiveQuery(() => db.settings.get(SETTING_LAST_BACKUP), [])?.value as number | undefined;
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<Backup | null>(null);
+
+  async function doExport() {
+    setBackupMsg(null);
+    try {
+      const r = await exportBackupFile();
+      if (r === 'downloaded') setBackupMsg('Sicherung heruntergeladen.');
+      if (r === 'shared') setBackupMsg('Sicherung erstellt. Tipp: „In Dateien sichern“ → iCloud Drive.');
+    } catch {
+      setBackupMsg('Die Sicherung konnte nicht erstellt werden.');
+    }
+  }
+
+  async function pickImport(file: File | undefined) {
+    if (!file) return;
+    setBackupMsg(null);
+    try {
+      setPendingImport(parseBackup(await file.text()));
+    } catch (e) {
+      setBackupMsg((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     void getSetting(SETTING_ANIMATION, true).then(setAnimation);
@@ -116,9 +141,60 @@ export function Menu({ data }: { data: TripData }) {
           </span>
         </div>
       </div>
+
+      <h2 className="section-title">Datensicherung</h2>
+      <div className="card card--list">
+        <button className="list-item" onClick={() => void doExport()}>
+          <span className="list-item__main">
+            Sicherung exportieren
+            <span className="row__sub" style={{ display: 'block' }}>
+              {lastBackup ? `Zuletzt: ${new Date(lastBackup).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Noch nie gesichert'}
+            </span>
+          </span>
+          <Icon name="chevron" className="chev" />
+        </button>
+        <label className="list-item" style={{ cursor: 'pointer' }}>
+          <span className="list-item__main">
+            Sicherung wiederherstellen
+            <span className="row__sub" style={{ display: 'block' }}>Ersetzt alle Daten auf diesem Gerät</span>
+          </span>
+          <Icon name="chevron" className="chev" />
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => { void pickImport(e.target.files?.[0]); e.target.value = ''; }}
+          />
+        </label>
+      </div>
+      {backupMsg && <p className="hint" style={{ marginTop: 10 }}>{backupMsg}</p>}
       <p className="hint" style={{ marginTop: 14 }}>
-        Deine Daten liegen nur auf diesem Gerät. Export und Backup-Erinnerung folgen in Meilenstein 3 – bis dahin die App nicht vom Home-Bildschirm löschen.
+        Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig, z. B. in iCloud Drive – ohne Sicherung sind sie bei Verlust des iPhones weg.
       </p>
+
+      {pendingImport && (
+        <Sheet title="Sicherung wiederherstellen?" onClose={() => setPendingImport(null)}>
+          <p style={{ margin: '0 4px 12px' }}>
+            Sicherung vom{' '}
+            <strong>{new Date(pendingImport.exportedAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+            {' '}mit {pendingImport.data.trips.length} {pendingImport.data.trips.length === 1 ? 'Reise' : 'Reisen'} und{' '}
+            {pendingImport.data.expenses.length} Ausgaben.
+          </p>
+          <p className="hint" style={{ margin: '0 4px 16px' }}>Alle aktuellen Daten auf diesem Gerät werden ersetzt. Das lässt sich nicht rückgängig machen.</p>
+          <button
+            className="btn btn--danger-solid"
+            onClick={async () => {
+              await restoreBackup(pendingImport);
+              setPendingImport(null);
+              location.hash = '#/';
+              location.reload();
+            }}
+          >
+            Ja, wiederherstellen
+          </button>
+          <button className="btn btn--light" style={{ marginTop: 8 }} onClick={() => setPendingImport(null)}>Abbrechen</button>
+        </Sheet>
+      )}
 
       {editRoute && <LegSheet route={editRoute} tripId={trip.id} onClose={() => setEditRoute(null)} />}
       {editPlace && (

@@ -1,0 +1,89 @@
+import { db } from './db';
+import { todayISO } from '../lib/dates';
+
+export const BACKUP_FORMAT = 1;
+export const SETTING_LAST_BACKUP = 'lastBackupAt';
+
+const TABLES = ['trips', 'places', 'legs', 'persons', 'expenses', 'settlements', 'categories', 'learnedRules', 'settings', 'rateCache'] as const;
+type TableName = (typeof TABLES)[number];
+
+export interface Backup {
+  app: 'BonVoyage';
+  format: number;
+  exportedAt: string;
+  data: Record<TableName, unknown[]>;
+}
+
+/** Everything stored on this device as one JSON-serialisable object. */
+export async function createBackup(now = new Date()): Promise<Backup> {
+  const data = {} as Record<TableName, unknown[]>;
+  await db.transaction('r', TABLES.map((t) => db.table(t)), async () => {
+    for (const t of TABLES) data[t] = await db.table(t).toArray();
+  });
+  return { app: 'BonVoyage', format: BACKUP_FORMAT, exportedAt: now.toISOString(), data };
+}
+
+/** Throws a German error message if the file is not a usable BonVoyage backup. */
+export function parseBackup(text: string): Backup {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error('Die Datei ist keine gültige Sicherung (kein JSON).');
+  }
+  const b = json as Partial<Backup>;
+  if (!b || b.app !== 'BonVoyage' || typeof b.data !== 'object' || b.data === null) {
+    throw new Error('Die Datei ist keine BonVoyage-Sicherung.');
+  }
+  if (typeof b.format !== 'number' || b.format > BACKUP_FORMAT) {
+    throw new Error('Diese Sicherung stammt aus einer neueren App-Version. Bitte zuerst die App aktualisieren.');
+  }
+  for (const t of ['trips', 'persons', 'expenses', 'categories'] as const) {
+    if (!Array.isArray(b.data[t])) throw new Error(`Die Sicherung ist unvollständig (${t} fehlt).`);
+  }
+  return b as Backup;
+}
+
+/** Replaces all data on this device with the backup. */
+export async function restoreBackup(backup: Backup): Promise<void> {
+  await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
+    for (const t of TABLES) {
+      await db.table(t).clear();
+      const rows = backup.data[t];
+      if (Array.isArray(rows) && rows.length) await db.table(t).bulkPut(rows);
+    }
+  });
+}
+
+export function backupFileName(date = todayISO()): string {
+  return `bonvoyage-sicherung-${date}.json`;
+}
+
+/**
+ * Offers the backup file via the iOS share sheet ("In Dateien sichern", AirDrop …),
+ * or as a download where sharing files is not supported.
+ */
+export async function exportBackupFile(): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const backup = await createBackup();
+  const file = new File([JSON.stringify(backup)], backupFileName(), { type: 'application/json' });
+  let result: 'shared' | 'downloaded' | 'cancelled';
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'BonVoyage-Sicherung' });
+      result = 'shared';
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return 'cancelled';
+      throw e;
+    }
+  } else {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    result = 'downloaded';
+  }
+  await db.settings.put({ key: SETTING_LAST_BACKUP, value: Date.now() });
+  return result;
+}
