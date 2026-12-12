@@ -3,6 +3,7 @@ import { defaultCategories } from '../lib/categories';
 import type {
   Category,
   Expense,
+  Leg,
   LearnedRule,
   Person,
   Place,
@@ -15,6 +16,7 @@ import type {
 export class BonVoyageDB extends Dexie {
   trips!: EntityTable<Trip, 'id'>;
   places!: EntityTable<Place, 'id'>;
+  legs!: EntityTable<Leg, 'id'>;
   persons!: EntityTable<Person, 'id'>;
   expenses!: EntityTable<Expense, 'id'>;
   settlements!: EntityTable<Settlement, 'id'>;
@@ -36,6 +38,8 @@ export class BonVoyageDB extends Dexie {
       learnedRules: 'term',
       settings: 'key',
     });
+    // v2: travel legs between places
+    this.version(2).stores({ legs: 'id, tripId' });
     this.on('populate', (tx) => {
       void tx.table('categories').bulkAdd(defaultCategories());
     });

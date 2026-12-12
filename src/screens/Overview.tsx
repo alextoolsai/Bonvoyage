@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { LegSheet, ModeIcons } from '../components/LegSheet';
+import { interleave, type Route } from '../lib/legs';
 import { Icon } from '../components/Icon';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { TripSwitcher } from '../components/TripSwitcher';
@@ -10,7 +13,8 @@ import { placeForDate } from '../lib/places';
 
 export function Overview({ data }: { data: TripData }) {
   const navigate = useNavigate();
-  const { trip, places, expenses, me } = data;
+  const { trip, places, legs, expenses, me } = data;
+  const [editRoute, setEditRoute] = useState<Route | null>(null);
   const today = todayISO();
   const tripDays = daysInclusive(trip.startDate, trip.endDate);
   const dayNo = diffDays(trip.startDate, today) + 1;
@@ -70,7 +74,24 @@ export function Overview({ data }: { data: TripData }) {
         <>
           <h2 className="section-title">Orte</h2>
           <div className="places">
-            {places.map((p) => {
+            {interleave(places, legs).map((item) => {
+              if (item.kind === 'route') {
+                const r = item.route;
+                const modes = r.leg?.modes ?? [];
+                return (
+                  <button
+                    key={r.key}
+                    className={`route-link${modes.length === 0 ? ' route-link--empty' : ''}`}
+                    aria-label={`Strecke ${r.from.name} nach ${r.to.name} bearbeiten`}
+                    onClick={() => setEditRoute(r)}
+                  >
+                    {modes.length > 0 && <ModeIcons modes={modes} />}
+                    <Icon name="chevron" className="route-link__arrow" />
+                    {modes.length === 0 && <span className="route-link__add">+</span>}
+                  </button>
+                );
+              }
+              const p = item.place;
               const isNow = currentPlace?.id === p.id;
               const started = p.from <= today;
               const daysThere = started ? Math.min(daysInclusive(p.from, p.to), daysInclusive(p.from, today)) : 0;
@@ -104,6 +125,7 @@ export function Overview({ data }: { data: TripData }) {
           todays.map((e) => <ExpenseRow key={e.id} expense={e} data={data} />)
         )}
       </section>
+      {editRoute && <LegSheet route={editRoute} tripId={trip.id} onClose={() => setEditRoute(null)} />}
     </div>
   );
 }

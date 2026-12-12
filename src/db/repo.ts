@@ -2,7 +2,7 @@ import { db } from './db';
 import { todayISO } from '../lib/dates';
 import { fetchEcbRate, isRateFinal, rateQueryDate } from '../lib/rates';
 import { normalizeTerm } from '../lib/categories';
-import type { Expense, ISODate, Person, Place, Trip } from '../lib/types';
+import type { Expense, ISODate, Leg, Person, Place, Trip } from '../lib/types';
 
 // ---------- settings ----------
 
@@ -84,8 +84,9 @@ export async function updateTrip(id: string, changes: Partial<Trip>): Promise<vo
  * People stay in the address book. If it was the active trip, the newest remaining trip becomes active.
  */
 export async function deleteTrip(id: string): Promise<void> {
-  await db.transaction('rw', [db.trips, db.places, db.expenses, db.settlements, db.settings], async () => {
+  await db.transaction('rw', [db.trips, db.places, db.legs, db.expenses, db.settlements, db.settings], async () => {
     await db.expenses.where('tripId').equals(id).delete();
+    await db.legs.where('tripId').equals(id).delete();
     await db.places.where('tripId').equals(id).delete();
     await db.settlements.where('tripId').equals(id).delete();
     await db.trips.delete(id);
@@ -103,8 +104,9 @@ export async function savePlace(place: Place): Promise<void> {
 }
 
 export async function deletePlace(id: string): Promise<void> {
-  await db.transaction('rw', db.places, db.expenses, async () => {
+  await db.transaction('rw', db.places, db.legs, db.expenses, async () => {
     await db.places.delete(id);
+    await db.legs.filter((l) => l.fromPlaceId === id || l.toPlaceId === id).delete();
     // Remove the place from explicit place shares; automatic assignment follows the dates anyway.
     await db.expenses
       .filter((e) => e.placeShares?.some((s) => s.placeId === id) ?? false)
@@ -113,6 +115,10 @@ export async function deletePlace(id: string): Promise<void> {
         if (e.placeShares.length === 0) delete e.placeShares;
       });
   });
+}
+
+export async function saveLeg(leg: Leg): Promise<void> {
+  await db.legs.put(leg);
 }
 
 // ---------- expenses ----------

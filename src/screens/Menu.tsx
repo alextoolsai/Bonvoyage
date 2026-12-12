@@ -5,6 +5,8 @@ import { db } from '../db/db';
 import { deletePlace, getSetting, savePlace, setSetting, SETTING_ANIMATION } from '../db/repo';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
+import { LegSheet, ModeIcons } from '../components/LegSheet';
+import { interleave, modeLabel, type Route } from '../lib/legs';
 import type { TripData } from '../data/useTripData';
 import { daysInclusive, formatShortDate, isValidISODate } from '../lib/dates';
 import { PLACE_COLORS } from '../lib/places';
@@ -13,7 +15,8 @@ import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
 
 export function Menu({ data }: { data: TripData }) {
   const navigate = useNavigate();
-  const { trip, places, participants } = data;
+  const { trip, places, legs, participants } = data;
+  const [editRoute, setEditRoute] = useState<Route | null>(null);
   const trashCount = useLiveQuery(() => db.expenses.where('deletedAt').above(0).count(), []) ?? 0;
   const [animation, setAnimation] = useState(true);
   const [theme, setTheme] = useState<ThemePref>(getThemePref);
@@ -52,14 +55,34 @@ export function Menu({ data }: { data: TripData }) {
       </h2>
       <div className="card card--list">
         {places.length === 0 && <p className="empty">Noch keine Orte. Orte helfen dir, Kosten pro Station zu vergleichen.</p>}
-        {places.map((p) => (
-          <button key={p.id} className="list-item" onClick={() => setEditPlace(p)}>
-            <span className="dot" style={{ background: p.color }} />
-            <span className="list-item__main">{p.name}</span>
-            <span className="list-item__value">{formatShortDate(p.from)} – {formatShortDate(p.to)}</span>
-            <Icon name="chevron" className="chev" />
-          </button>
-        ))}
+        {interleave(places, legs).map((item) => {
+          if (item.kind === 'route') {
+            const r = item.route;
+            const modes = r.leg?.modes ?? [];
+            return (
+              <button key={r.key} className="leg-row" onClick={() => setEditRoute(r)}>
+                <span aria-hidden="true">↓</span>
+                {modes.length > 0 ? (
+                  <>
+                    <ModeIcons modes={modes} />
+                    <span className="list-item__main">{modes.map(modeLabel).join(' + ')} · {formatShortDate(r.date)}</span>
+                  </>
+                ) : (
+                  <span className="list-item__main link">Wie reist du weiter?</span>
+                )}
+              </button>
+            );
+          }
+          const p = item.place;
+          return (
+            <button key={p.id} className="list-item" onClick={() => setEditPlace(p)}>
+              <span className="dot" style={{ background: p.color }} />
+              <span className="list-item__main">{p.name}</span>
+              <span className="list-item__value">{formatShortDate(p.from)} – {formatShortDate(p.to)}</span>
+              <Icon name="chevron" className="chev" />
+            </button>
+          );
+        })}
       </div>
 
       <h2 className="section-title">App</h2>
@@ -97,6 +120,7 @@ export function Menu({ data }: { data: TripData }) {
         Deine Daten liegen nur auf diesem Gerät. Export und Backup-Erinnerung folgen in Meilenstein 3 – bis dahin die App nicht vom Home-Bildschirm löschen.
       </p>
 
+      {editRoute && <LegSheet route={editRoute} tripId={trip.id} onClose={() => setEditRoute(null)} />}
       {editPlace && (
         <PlaceSheet
           place={editPlace === 'new' ? undefined : editPlace}

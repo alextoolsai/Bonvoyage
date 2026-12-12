@@ -37,6 +37,20 @@ export interface Place {
   color: string;
 }
 
+export type TransportMode = 'flight' | 'train' | 'bus' | 'car' | 'ferry' | 'scooter';
+
+/** Travel between two consecutive places of a trip, e.g. Bangkok → Koh Chang by bus + ferry. */
+export interface Leg {
+  id: string;
+  tripId: string;
+  fromPlaceId: string;
+  toPlaceId: string;
+  modes: TransportMode[];
+  /** Travel day; defaults to the start of the destination. */
+  date?: ISODate;
+  note: string;
+}
+
 export interface Person {
   id: string;
   name: string;

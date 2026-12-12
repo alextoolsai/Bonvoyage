@@ -81,6 +81,7 @@ describe('deleteTrip', () => {
     const b = await createTrip({ name: 'B', startDate: '2027-03-01', endDate: '2027-03-10', currency: 'THB', cardFeePct: 0 });
     await savePlace({ id: 'p1', tripId: b.id, name: 'X', from: '2027-03-01', to: '2027-03-10', color: '#000' });
     await saveExpense(expense({ id: 'eb', tripId: b.id }));
+    await db.legs.put({ id: 'l1', tripId: b.id, fromPlaceId: 'p1', toPlaceId: 'p2', modes: ['bus'], note: '' });
     await saveExpense(expense({ id: 'eb2', tripId: b.id, deletedAt: Date.now() }));
     await saveExpense(expense({ id: 'ea', tripId: a.id }));
     expect(await getSetting(SETTING_ACTIVE_TRIP, '')).toBe(b.id);
@@ -89,6 +90,7 @@ describe('deleteTrip', () => {
 
     expect(await db.trips.get(b.id)).toBeUndefined();
     expect(await db.places.count()).toBe(0);
+    expect(await db.legs.count()).toBe(0);
     expect((await db.expenses.toArray()).map((e) => e.id)).toEqual(['ea']);
     expect(await getSetting(SETTING_ACTIVE_TRIP, '')).toBe(a.id);
     expect(await db.persons.count()).toBe(2); // me + companion stay in the address book
