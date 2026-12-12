@@ -98,6 +98,8 @@ export interface Expense {
   isPrepaid: boolean;
   isPrivate: boolean;
   placeShares?: PlaceShare[];
+  /** Set when the expense belongs to a travel route ("<fromPlaceId>><toPlaceId>"). */
+  routeKey?: string;
   payerId: string;
   split: Split;
   period?: Period;

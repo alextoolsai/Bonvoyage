@@ -10,6 +10,8 @@ import { daysInclusive, diffDays, formatShortDate, todayISO } from '../lib/dates
 import { sumMyEur } from '../lib/derive';
 import { formatEurWhole } from '../lib/money';
 import { placeForDate } from '../lib/places';
+import { placeFraction } from '../lib/assignment';
+import { myEur } from '../lib/derive';
 
 export function Overview({ data }: { data: TripData }) {
   const navigate = useNavigate();
@@ -95,7 +97,7 @@ export function Overview({ data }: { data: TripData }) {
               const isNow = currentPlace?.id === p.id;
               const started = p.from <= today;
               const daysThere = started ? Math.min(daysInclusive(p.from, p.to), daysInclusive(p.from, today)) : 0;
-              const spent = sumMyEur(onSite.filter((e) => placeForDate(places, e.date)?.id === p.id), trip, me.id);
+              const spent = onSite.reduce((sum, e) => sum + myEur(e, trip, me.id) * placeFraction(e, places, p.id), 0);
               return (
                 <button key={p.id} className={`place${isNow ? ' place--now' : ''}`} onClick={() => navigate(`/tage?ort=${p.id}`)}>
                   <div className="place__name">{p.name}</div>

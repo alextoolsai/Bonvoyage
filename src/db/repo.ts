@@ -109,8 +109,14 @@ export async function deletePlace(id: string): Promise<void> {
     await db.legs.filter((l) => l.fromPlaceId === id || l.toPlaceId === id).delete();
     // Remove the place from explicit place shares; automatic assignment follows the dates anyway.
     await db.expenses
-      .filter((e) => e.placeShares?.some((s) => s.placeId === id) ?? false)
+      .filter((e) => (e.placeShares?.some((s) => s.placeId === id) ?? false) || (e.routeKey?.split('>').includes(id) ?? false))
       .modify((e) => {
+        // A route through a deleted place no longer exists: fall back to automatic assignment.
+        if (e.routeKey?.split('>').includes(id)) {
+          delete e.routeKey;
+          delete e.placeShares;
+          return;
+        }
         e.placeShares = e.placeShares!.filter((s) => s.placeId !== id);
         if (e.placeShares.length === 0) delete e.placeShares;
       });

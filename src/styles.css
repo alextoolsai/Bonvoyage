@@ -373,3 +373,5 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .route-card__mode svg { width: 16px; height: 16px; }
 .leg-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0 10px 22px; border-bottom: 1px solid var(--line-2); font-size: 14px; color: var(--text-2); text-align: left; min-height: 44px; }
 .leg-row .mode-mini svg { width: 17px; height: 17px; }
+.qe-row__value--auto { color: var(--text-2); font-weight: 500; }
+.tag--place { background: var(--seg-bg); color: var(--text-2); }

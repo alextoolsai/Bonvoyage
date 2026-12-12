@@ -12,11 +12,13 @@ import { OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
 import { applyKey, currencyDecimals, formatEur, formatInput, formatRate, inputToMinor, minorToInput, parseRate, toEurCents } from '../lib/money';
 import { placeForDate } from '../lib/places';
+import { assignmentFields, assignmentOf, type Assignment } from '../lib/assignment';
+import { ModeIcons } from '../components/LegSheet';
 import { isEqualSplitOf, splitEqual, splitOnlyMe } from '../lib/split';
 import type { CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
-type SheetName = 'currency' | 'date' | 'rate' | 'category' | null;
+type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | null;
 
 interface RateState {
   rate: number;
@@ -36,7 +38,7 @@ export function QuickEntry({ data }: { data: TripData }) {
 
 function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense }) {
   const navigate = useNavigate();
-  const { trip, places, participants, me, categories, categoryById } = data;
+  const { trip, places, routes, participants, me, categories, categoryById } = data;
   const rules = useLiveQuery(() => db.learnedRules.toArray(), []) ?? [];
   const today = todayISO();
 
@@ -53,6 +55,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const [isPrepaid, setIsPrepaid] = useState(existing?.isPrepaid ?? false);
   const [isPrivate, setIsPrivate] = useState(existing?.isPrivate ?? false);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [assignment, setAssignment] = useState<Assignment>(() => (existing ? assignmentOf(existing) : { kind: 'auto' }));
   const [showNote, setShowNote] = useState(!!existing?.note);
   const [rate, setRate] = useState<RateState | null>(
     existing ? { rate: existing.rate, rateDate: existing.date, provisional: existing.rateIsProvisional, manual: existing.rateIsManual } : null,
@@ -125,6 +128,19 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const amountMinor = inputToMinor(input, currency);
   const eurCents = rate ? toEurCents(amountMinor, currency, rate.rate, payment, trip.cardFeePct) : NaN;
   const place = placeForDate(places, date);
+  const assignedRoute = assignment.kind === 'route' ? routes.find((r) => r.key === assignment.key) : undefined;
+  const assignmentLabel = (() => {
+    switch (assignment.kind) {
+      case 'auto':
+        return place ? `${place.name} (nach Datum)` : 'Automatisch';
+      case 'place':
+        return places.find((p) => p.id === assignment.placeId)?.name ?? 'Ort gelöscht';
+      case 'route':
+        return assignedRoute ? `${assignedRoute.from.name} → ${assignedRoute.to.name}` : 'Strecke';
+      case 'custom':
+        return 'Mehrere Orte';
+    }
+  })();
 
   const payerName = (id: string) => (id === me.id ? 'Ich' : (participants.find((p) => p.id === id)?.name ?? '?'));
   const others = participants.filter((p) => p.id !== me.id);
@@ -165,7 +181,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       createdBy: existing?.createdBy ?? me.id,
-      ...(existing?.placeShares ? { placeShares: existing.placeShares } : {}),
+      ...assignmentFields(assignment),
       ...(existing?.period ? { period: existing.period } : {}),
     };
     await saveExpense(expense);
@@ -299,12 +315,18 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
 
         <div className="qe-card">
           <button className="qe-row" onClick={() => setSheet('date')}>
-            <span className="qe-row__label">Datum · Ort</span>
-            <span className="qe-row__value">
-              {formatRelativeDay(date, today)}
-              {place ? ` · ${place.name}` : ''}
-            </span>
+            <span className="qe-row__label">Datum</span>
+            <span className="qe-row__value">{formatRelativeDay(date, today)}</span>
           </button>
+          {places.length > 0 && (
+            <button className="qe-row" onClick={() => setSheet('assign')}>
+              <span className="qe-row__label">Ort / Strecke</span>
+              <span className={`qe-row__value${assignment.kind === 'auto' ? ' qe-row__value--auto' : ''}`}>
+                {assignedRoute?.leg?.modes.length ? <><ModeIcons modes={assignedRoute.leg.modes} />{' '}</> : null}
+                {assignmentLabel}
+              </span>
+            </button>
+          )}
           {multi && (
             <button
               className="qe-row"
@@ -400,6 +422,51 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
         </Sheet>
       )}
 
+      {sheet === 'assign' && (
+        <Sheet title="Ort oder Strecke zuordnen" onClose={() => setSheet(null)}>
+          <div className="card card--list">
+            <button className="list-item" onClick={() => { setAssignment({ kind: 'auto' }); setSheet(null); }}>
+              <span className="list-item__main">
+                Automatisch nach Datum
+                <span className="row__sub" style={{ display: 'block' }}>{place ? `zurzeit ${place.name}` : 'kein Ort an diesem Datum'}</span>
+              </span>
+              {assignment.kind === 'auto' && <Icon name="check" className="chev" />}
+            </button>
+          </div>
+          <h3 className="section-title" style={{ fontSize: 15, margin: '16px 4px 8px' }}>Ort</h3>
+          <div className="card card--list">
+            {places.map((p) => (
+              <button key={p.id} className="list-item" onClick={() => { setAssignment({ kind: 'place', placeId: p.id }); setSheet(null); }}>
+                <span className="dot" style={{ background: p.color }} />
+                <span className="list-item__main">{p.name}</span>
+                {assignment.kind === 'place' && assignment.placeId === p.id && <Icon name="check" className="chev" />}
+              </button>
+            ))}
+          </div>
+          {routes.length > 0 && (
+            <>
+              <h3 className="section-title" style={{ fontSize: 15, margin: '16px 4px 8px' }}>Strecke / Reisetag</h3>
+              <div className="card card--list">
+                {routes.map((r) => (
+                  <button
+                    key={r.key}
+                    className="list-item"
+                    onClick={() => { setAssignment({ kind: 'route', key: r.key, fromId: r.from.id, toId: r.to.id }); setSheet(null); }}
+                  >
+                    {r.leg?.modes.length ? <ModeIcons modes={r.leg.modes} /> : <span aria-hidden="true">→</span>}
+                    <span className="list-item__main">
+                      {r.from.name} → {r.to.name}
+                      <span className="row__sub" style={{ display: 'block' }}>Reisetag {formatShortDate(r.date)} · zählt je zur Hälfte zu beiden Orten</span>
+                    </span>
+                    {assignment.kind === 'route' && assignment.key === r.key && <Icon name="check" className="chev" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
+
       {sheet === 'date' && (
         <DateSheet
           date={date}
@@ -466,7 +533,7 @@ function DateSheet({
         <input className="input" type="date" value={value} onChange={(e) => setValue(e.target.value)} />
       </label>
       <p className="hint">
-        Ort: <strong>{name ?? 'keinem Ort zugeordnet'}</strong> (ergibt sich aus dem Datum).
+        Ort nach Datum: <strong>{name ?? 'keiner'}</strong>. Eine feste Zuordnung wählst du unter „Ort / Strecke“.
         {isValidISODate(value) && (value < trip.startDate || value > trip.endDate) && ' Das Datum liegt außerhalb der Reise – für Vorab-Kosten ist das in Ordnung.'}
       </p>
       <button className="btn" disabled={!isValidISODate(value)} onClick={() => onPick(value)}>Übernehmen</button>

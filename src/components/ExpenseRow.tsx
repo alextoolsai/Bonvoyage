@@ -4,10 +4,11 @@ import { formatEur, formatMinor } from '../lib/money';
 import { myShareMinor } from '../lib/split';
 import type { Expense } from '../lib/types';
 import type { TripData } from '../data/useTripData';
+import { assignmentOf } from '../lib/assignment';
 
 export function ExpenseRow({ expense, data }: { expense: Expense; data: TripData }) {
   const navigate = useNavigate();
-  const { trip, me, categoryById, persons } = data;
+  const { trip, me, categoryById, persons, places, routes } = data;
   const cat = categoryById.get(expense.categoryId);
   const mine = myShareMinor(expense, me.id);
   const iPaid = expense.payerId === me.id;
@@ -19,6 +20,15 @@ export function ExpenseRow({ expense, data }: { expense: Expense; data: TripData
   if (shared && iPaid) subParts.push('du hast bezahlt');
   else if (!iPaid) subParts.push(`bezahlt von ${persons.find((p) => p.id === expense.payerId)?.name ?? '?'}`);
   else subParts.push(payment);
+
+  const assignment = assignmentOf(expense);
+  let placeTag: string | undefined;
+  if (assignment.kind === 'route') {
+    const r = routes.find((x) => x.key === assignment.key);
+    if (r) placeTag = `${r.from.name} → ${r.to.name}`;
+  } else if (assignment.kind === 'place') {
+    placeTag = places.find((p) => p.id === assignment.placeId)?.name;
+  }
 
   let tag: string | undefined;
   if (shared) {
@@ -38,6 +48,7 @@ export function ExpenseRow({ expense, data }: { expense: Expense; data: TripData
       <span className="row__main">
         <span className="row__title" style={{ display: 'block' }}>{expense.description || cat?.name}</span>
         <span className="row__sub" style={{ display: 'block' }}>{subParts.join(' · ')}</span>
+        {placeTag && <span className="tag tag--place">📍 {placeTag}</span>}{' '}
         {tag && <span className="tag">{tag}</span>}
         {expense.rateIsProvisional && !expense.rateIsManual && <span className="tag tag--warn">Kurs vorläufig</span>}
       </span>

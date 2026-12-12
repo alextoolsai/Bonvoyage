@@ -8,7 +8,8 @@ import { formatDayHeader, todayISO } from '../lib/dates';
 import { sumMyEur } from '../lib/derive';
 import { interleave, modeLabel, routesOnDate, type Route } from '../lib/legs';
 import { formatEur } from '../lib/money';
-import { placeForDate, placesOnDate } from '../lib/places';
+import { placesOnDate } from '../lib/places';
+import { placeFraction } from '../lib/assignment';
 import type { Expense } from '../lib/types';
 
 export function Days({ data }: { data: TripData }) {
@@ -21,8 +22,8 @@ export function Days({ data }: { data: TripData }) {
   const selectedRoute = routeFilter ? routes.find((r) => r.key === routeFilter) : undefined;
 
   let filtered = expenses;
-  if (placeFilter) filtered = expenses.filter((e) => placeForDate(places, e.date)?.id === placeFilter);
-  else if (selectedRoute) filtered = expenses.filter((e) => e.date === selectedRoute.date);
+  if (placeFilter) filtered = expenses.filter((e) => placeFraction(e, places, placeFilter) > 0);
+  else if (selectedRoute) filtered = expenses.filter((e) => e.routeKey === selectedRoute.key || (e.date === selectedRoute.date && !e.routeKey));
 
   const byDate = new Map<string, Expense[]>();
   for (const e of filtered) {
