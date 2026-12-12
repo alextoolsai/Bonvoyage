@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from './db';
-import { lookupRate, purgeOldTrash, refreshProvisionalRates, saveExpense } from './repo';
+import { createTrip, deleteTrip, getSetting, lookupRate, purgeOldTrash, refreshProvisionalRates, saveExpense, savePlace, SETTING_ACTIVE_TRIP } from './repo';
 import { splitOnlyMe } from '../lib/split';
 import type { Expense } from '../lib/types';
 
@@ -71,5 +71,29 @@ describe('trash', () => {
     await saveExpense(expense({ id: 'live' }));
     expect(await purgeOldTrash(now)).toBe(1);
     expect((await db.expenses.toArray()).map((e) => e.id).sort()).toEqual(['live', 'new']);
+  });
+});
+
+describe('deleteTrip', () => {
+  it('removes the trip with places and expenses, keeps others and switches the active trip', async () => {
+    const a = await createTrip({ name: 'A', startDate: '2027-01-01', endDate: '2027-01-10', currency: 'THB', companionName: 'B', cardFeePct: 0 });
+    await new Promise((r) => setTimeout(r, 2));
+    const b = await createTrip({ name: 'B', startDate: '2027-03-01', endDate: '2027-03-10', currency: 'THB', cardFeePct: 0 });
+    await savePlace({ id: 'p1', tripId: b.id, name: 'X', from: '2027-03-01', to: '2027-03-10', color: '#000' });
+    await saveExpense(expense({ id: 'eb', tripId: b.id }));
+    await saveExpense(expense({ id: 'eb2', tripId: b.id, deletedAt: Date.now() }));
+    await saveExpense(expense({ id: 'ea', tripId: a.id }));
+    expect(await getSetting(SETTING_ACTIVE_TRIP, '')).toBe(b.id);
+
+    await deleteTrip(b.id);
+
+    expect(await db.trips.get(b.id)).toBeUndefined();
+    expect(await db.places.count()).toBe(0);
+    expect((await db.expenses.toArray()).map((e) => e.id)).toEqual(['ea']);
+    expect(await getSetting(SETTING_ACTIVE_TRIP, '')).toBe(a.id);
+    expect(await db.persons.count()).toBe(2); // me + companion stay in the address book
+
+    await deleteTrip(a.id);
+    expect(await db.settings.get(SETTING_ACTIVE_TRIP)).toBeUndefined();
   });
 });

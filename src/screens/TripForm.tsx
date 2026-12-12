@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
-import { createTrip, updateTrip } from '../db/repo';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { createTrip, deleteTrip, updateTrip } from '../db/repo';
+import { Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { addDays, daysInclusive, isValidISODate, todayISO } from '../lib/dates';
 import { formatRate, parseRate } from '../lib/money';
@@ -21,6 +23,8 @@ export function TripForm({ trip, participants, onboarding }: { trip?: Trip; part
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries((participants ?? []).map((p) => [p.id, p.name])));
   const [fee, setFee] = useState(trip ? formatRate(trip.cardFeePct).replace(/,00$/, '') : '0');
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const expenseCount = useLiveQuery(async () => (trip ? db.expenses.where('tripId').equals(trip.id).count() : 0), [trip?.id]) ?? 0;
 
   const feeNum = fee.trim() === '' ? 0 : parseRate(fee) || (fee.trim() === '0' ? 0 : NaN);
 
@@ -113,6 +117,30 @@ export function TripForm({ trip, participants, onboarding }: { trip?: Trip; part
 
       {error && <p className="error">{error}</p>}
       <button className="btn" onClick={submit}>{trip ? 'Speichern' : 'Reise anlegen'}</button>
+      {trip && (
+        <button className="btn btn--danger" style={{ marginTop: 28 }} onClick={() => setConfirmDelete(true)}>
+          Reise löschen
+        </button>
+      )}
+
+      {trip && confirmDelete && (
+        <Sheet title="Reise wirklich löschen?" onClose={() => setConfirmDelete(false)}>
+          <p className="hint">
+            „{trip.name}“ wird mit {expenseCount === 1 ? '1 Ausgabe' : `${expenseCount} Ausgaben`}, allen Orten und dem Papierkorb dieser Reise
+            <strong> endgültig gelöscht</strong>. Das lässt sich nicht rückgängig machen.
+          </p>
+          <button
+            className="btn btn--danger-solid"
+            onClick={async () => {
+              await deleteTrip(trip.id);
+              navigate('/', { replace: true });
+            }}
+          >
+            Ja, endgültig löschen
+          </button>
+          <button className="btn btn--light" onClick={() => setConfirmDelete(false)}>Abbrechen</button>
+        </Sheet>
+      )}
     </div>
   );
 }

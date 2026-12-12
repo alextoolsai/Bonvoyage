@@ -79,6 +79,25 @@ export async function updateTrip(id: string, changes: Partial<Trip>): Promise<vo
   await db.trips.update(id, { ...changes, updatedAt: Date.now() });
 }
 
+/**
+ * Permanently deletes a trip with its places, expenses (incl. trash) and settlements.
+ * People stay in the address book. If it was the active trip, the newest remaining trip becomes active.
+ */
+export async function deleteTrip(id: string): Promise<void> {
+  await db.transaction('rw', [db.trips, db.places, db.expenses, db.settlements, db.settings], async () => {
+    await db.expenses.where('tripId').equals(id).delete();
+    await db.places.where('tripId').equals(id).delete();
+    await db.settlements.where('tripId').equals(id).delete();
+    await db.trips.delete(id);
+    const active = await db.settings.get(SETTING_ACTIVE_TRIP);
+    if (active?.value === id) {
+      const next = (await db.trips.toArray()).filter((t) => !t.archived).sort((a, b) => b.createdAt - a.createdAt)[0];
+      if (next) await setSetting(SETTING_ACTIVE_TRIP, next.id);
+      else await db.settings.delete(SETTING_ACTIVE_TRIP);
+    }
+  });
+}
+
 export async function savePlace(place: Place): Promise<void> {
   await db.places.put(place);
 }

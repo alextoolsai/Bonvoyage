@@ -151,7 +151,9 @@ h1, h2, h3, p { margin: 0; }
 }
 .input:focus { border-color: var(--accent); }
 textarea.input { min-height: 84px; resize: vertical; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.field-row .input { min-width: 0; }
+input[type="date"].input { display: block; min-width: 0; width: 100%; }
 .error { color: var(--danger); font-size: 14px; margin: -4px 4px 12px; }
 
 .btn {
@@ -161,7 +163,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .btn:disabled { opacity: 0.35; }
 .btn--light { background: var(--card); color: var(--text); border: 1px solid var(--line); }
 .btn--accent { background: var(--accent); }
-.btn--danger { background: var(--card); color: var(--danger); border: 1px solid var(--line); }
+.btn--danger { background: var(--card); color: var(--danger); border: 1px solid #f1c4c0; }
+.btn--danger-solid { background: var(--danger); color: #fff; }
 .btn + .btn { margin-top: 10px; }
 .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .btn-row .btn + .btn { margin-top: 0; }
