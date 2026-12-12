@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { deletePlace, getSetting, savePlace, setSetting, SETTING_ACTIVE_TRIP, SETTING_ANIMATION } from '../db/repo';
+import { deletePlace, getSetting, savePlace, setSetting, SETTING_ANIMATION } from '../db/repo';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import type { TripData } from '../data/useTripData';
@@ -13,7 +13,6 @@ import type { Place } from '../lib/types';
 export function Menu({ data }: { data: TripData }) {
   const navigate = useNavigate();
   const { trip, places, participants } = data;
-  const trips = useLiveQuery(() => db.trips.toArray(), []) ?? [];
   const trashCount = useLiveQuery(() => db.expenses.where('deletedAt').above(0).count(), []) ?? 0;
   const [animation, setAnimation] = useState(true);
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -61,17 +60,6 @@ export function Menu({ data }: { data: TripData }) {
         ))}
       </div>
 
-      <h2 className="section-title">Reisen</h2>
-      <div className="card card--list">
-        {trips.filter((t) => t.id !== trip.id).map((t) => (
-          <button key={t.id} className="list-item" onClick={async () => { await setSetting(SETTING_ACTIVE_TRIP, t.id); navigate('/'); }}>
-            <span className="list-item__main">{t.name}</span>
-            <span className="list-item__value">wechseln</span>
-          </button>
-        ))}
-        <button className="list-item link" onClick={() => navigate('/reise/neu')}>+ Neue Reise</button>
-      </div>
-
       <h2 className="section-title">App</h2>
       <div className="card card--list">
         <button className="list-item" onClick={() => navigate('/papierkorb')}>
@@ -81,13 +69,10 @@ export function Menu({ data }: { data: TripData }) {
         </button>
         <div className="list-item">
           <span className="list-item__main">Speicher-Animation</span>
-          <button
-            className="switch"
-            role="switch"
-            aria-checked={animation}
-            aria-label="Speicher-Animation"
-            onClick={() => { setAnimation(!animation); void setSetting(SETTING_ANIMATION, !animation); }}
-          />
+          <span className="seg" role="group" aria-label="Speicher-Animation">
+            <button aria-pressed={animation} onClick={() => { setAnimation(true); void setSetting(SETTING_ANIMATION, true); }}>An</button>
+            <button aria-pressed={!animation} onClick={() => { setAnimation(false); void setSetting(SETTING_ANIMATION, false); }}>Aus</button>
+          </span>
         </div>
         <div className="list-item">
           <span className="list-item__main">

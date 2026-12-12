@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ExpenseRow } from '../components/ExpenseRow';
+import { TripSwitcher } from '../components/TripSwitcher';
 import type { TripData } from '../data/useTripData';
 import { daysInclusive, diffDays, formatShortDate, todayISO } from '../lib/dates';
 import { sumMyEur } from '../lib/derive';
@@ -32,9 +33,9 @@ export function Overview({ data }: { data: TripData }) {
   return (
     <div className="page">
       <header className="page-head">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <p className="eyebrow">{eyebrow}</p>
-          <h1 className="title">{trip.name}</h1>
+          <TripSwitcher trip={trip} />
         </div>
         <button className="round-btn" aria-label="Menü" onClick={() => navigate('/menue')}>
           <Icon name="menu" />

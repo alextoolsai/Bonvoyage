@@ -181,10 +181,6 @@ textarea.input { min-height: 84px; resize: vertical; }
 .list-item svg.chev { width: 16px; height: 16px; color: var(--text-3); flex: none; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
 
-.switch { width: 51px; height: 31px; border-radius: 99px; background: #d8dce1; position: relative; flex: none; transition: background 0.2s; }
-.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: transform 0.2s; border: 1px solid #c9ced5; }
-.switch[aria-checked='true'] { background: var(--accent); }
-.switch[aria-checked='true']::after { transform: translateX(20px); }
 
 /* ---------- sheet ---------- */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(17, 20, 24, 0.35); z-index: 50; animation: fade 0.2s ease both; display: flex; align-items: flex-end; justify-content: center; }
@@ -264,3 +260,25 @@ textarea.input { min-height: 84px; resize: vertical; }
 .bv__share { margin-top: 14px; color: var(--text-2); }
 .bv__share strong { color: var(--text); }
 .icon-20 { width: 20px; height: 20px; }
+
+/* ---------- trip switcher ---------- */
+.trip-switch { position: relative; min-width: 0; }
+.trip-switch__btn { display: flex; align-items: center; gap: 8px; text-align: left; max-width: 100%; min-height: 44px; }
+.trip-switch__btn .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.trip-switch__arrow { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #e7e9ec; display: grid; place-items: center; margin-top: 4px; transition: transform 0.2s ease; }
+.trip-switch__arrow svg { width: 16px; height: 16px; }
+.trip-switch__arrow--open { transform: rotate(180deg); }
+.trip-menu {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 36px));
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 6px;
+  animation: menu-in 0.16s ease both; transform-origin: top left;
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.trip-menu__item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; min-height: 48px; }
+.trip-menu__item:active, .trip-menu__item[aria-checked='true'] { background: var(--bg); }
+.trip-menu__main { flex: 1; min-width: 0; }
+.trip-menu__name { display: block; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-menu__sub { display: block; font-size: 13px; color: var(--text-2); margin-top: 1px; }
+.trip-menu__check { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.trip-menu__sep { height: 1px; background: var(--line-2); margin: 4px 8px; }
+.trip-menu__action { color: var(--accent); font-weight: 600; font-size: 15px; }
