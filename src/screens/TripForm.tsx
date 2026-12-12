@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { db } from '../db/db';
+import { createTrip, updateTrip } from '../db/repo';
+import { Icon } from '../components/Icon';
+import { addDays, daysInclusive, isValidISODate, todayISO } from '../lib/dates';
+import { formatRate, parseRate } from '../lib/money';
+import type { Person, Trip } from '../lib/types';
+
+const CURRENCIES = ['THB', 'EUR', 'USD', 'VND', 'IDR', 'JPY', 'GBP', 'CHF', 'LKR', 'MYR', 'PHP', 'SGD'];
+
+/** Create (no trip) or edit an existing trip. */
+export function TripForm({ trip, participants, onboarding }: { trip?: Trip; participants?: Person[]; onboarding?: boolean }) {
+  const navigate = useNavigate();
+  const today = todayISO();
+  const [name, setName] = useState(trip?.name ?? '');
+  const [start, setStart] = useState(trip?.startDate ?? today);
+  const [end, setEnd] = useState(trip?.endDate ?? addDays(today, 13));
+  const [currency, setCurrency] = useState(trip?.currencies[0] ?? 'THB');
+  const [companion, setCompanion] = useState('');
+  const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries((participants ?? []).map((p) => [p.id, p.name])));
+  const [fee, setFee] = useState(trip ? formatRate(trip.cardFeePct).replace(/,00$/, '') : '0');
+  const [error, setError] = useState('');
+
+  const feeNum = fee.trim() === '' ? 0 : parseRate(fee) || (fee.trim() === '0' ? 0 : NaN);
+
+  async function submit() {
+    if (!name.trim()) return setError('Bitte gib der Reise einen Namen.');
+    if (!isValidISODate(start) || !isValidISODate(end)) return setError('Bitte Start und Ende angeben.');
+    if (end < start) return setError('Das Ende liegt vor dem Start.');
+    if (Number.isNaN(feeNum) || feeNum > 20) return setError('Kartenaufschlag bitte als Zahl zwischen 0 und 20 angeben.');
+    if (trip) {
+      const currencies = [currency, ...trip.currencies.filter((c) => c !== currency)];
+      await updateTrip(trip.id, { name: name.trim(), startDate: start, endDate: end, currencies, cardFeePct: feeNum });
+      for (const [id, n] of Object.entries(names)) if (n.trim()) await db.persons.update(id, { name: n.trim() });
+      if (companion.trim()) {
+        const p: Person = { id: crypto.randomUUID(), name: companion.trim(), isMe: false };
+        await db.persons.add(p);
+        await updateTrip(trip.id, { participantIds: [...trip.participantIds, p.id] });
+      }
+      navigate(-1);
+    } else {
+      await createTrip({ name, startDate: start, endDate: end, currency, companionName: companion, cardFeePct: feeNum });
+      navigate('/', { replace: true });
+    }
+  }
+
+  return (
+    <div className="page page--plain">
+      {onboarding ? (
+        <header style={{ margin: '24px 4px 22px' }}>
+          <p className="eyebrow">Willkommen bei</p>
+          <h1 className="title">BonVoyage</h1>
+          <p className="hint" style={{ margin: '10px 0 0' }}>
+            Lege deine erste Reise an. Alle Daten bleiben auf diesem iPhone – es gibt kein Konto und keinen Server.
+          </p>
+        </header>
+      ) : (
+        <div className="topbar">
+          <button className="round-btn" aria-label="Zurück" onClick={() => navigate(-1)}><Icon name="back" /></button>
+          <h1>{trip ? 'Reise bearbeiten' : 'Neue Reise'}</h1>
+          <span />
+        </div>
+      )}
+
+      <label className="field">
+        <span className="field__label">Name</span>
+        <input className="input" placeholder="z. B. Thailand 2027" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span className="field__label">Start</span>
+          <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">Ende</span>
+          <input className="input" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+      </div>
+      {isValidISODate(start) && isValidISODate(end) && end >= start && (
+        <p className="hint" style={{ marginTop: -6 }}>{daysInclusive(start, end)} Reisetage</p>
+      )}
+      <label className="field">
+        <span className="field__label">Währung vor Ort</span>
+        <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field__label">Kartenaufschlag in % (nur bei Kartenzahlung, optional)</span>
+        <input className="input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+      </label>
+
+      {trip && participants && participants.length > 0 && (
+        <div className="field">
+          <span className="field__label">Teilnehmer</span>
+          {participants.map((p) => (
+            <input
+              key={p.id}
+              className="input"
+              style={{ marginBottom: 8 }}
+              value={names[p.id] ?? ''}
+              aria-label={`Name von ${p.name}`}
+              onChange={(e) => setNames({ ...names, [p.id]: e.target.value })}
+            />
+          ))}
+        </div>
+      )}
+      <label className="field">
+        <span className="field__label">{trip ? 'Weitere Person hinzufügen (optional)' : 'Mitreisende Person (optional)'}</span>
+        <input className="input" placeholder="z. B. Begleitung" value={companion} onChange={(e) => setCompanion(e.target.value)} />
+      </label>
+
+      {error && <p className="error">{error}</p>}
+      <button className="btn" onClick={submit}>{trip ? 'Speichern' : 'Reise anlegen'}</button>
+    </div>
+  );
+}
