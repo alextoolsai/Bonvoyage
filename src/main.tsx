@@ -9,6 +9,10 @@ import './styles.css';
 import { App } from './App';
 import { getMe, prefetchRates, purgeOldTrash, refreshProvisionalRates } from './db/repo';
 import { db } from './db/db';
+import { applyTheme, watchSystemTheme } from './lib/theme';
+
+applyTheme();
+watchSystemTheme();
 
 registerSW({ immediate: true });
 

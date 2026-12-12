@@ -9,12 +9,14 @@ import type { TripData } from '../data/useTripData';
 import { daysInclusive, formatShortDate, isValidISODate } from '../lib/dates';
 import { PLACE_COLORS } from '../lib/places';
 import type { Place } from '../lib/types';
+import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
 
 export function Menu({ data }: { data: TripData }) {
   const navigate = useNavigate();
   const { trip, places, participants } = data;
   const trashCount = useLiveQuery(() => db.expenses.where('deletedAt').above(0).count(), []) ?? 0;
   const [animation, setAnimation] = useState(true);
+  const [theme, setTheme] = useState<ThemePref>(getThemePref);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [editPlace, setEditPlace] = useState<Place | 'new' | null>(null);
 
@@ -67,6 +69,14 @@ export function Menu({ data }: { data: TripData }) {
           <span className="list-item__value">{trashCount}</span>
           <Icon name="chevron" className="chev" />
         </button>
+        <div className="list-item">
+          <span className="list-item__main">Darstellung</span>
+          <span className="seg" role="group" aria-label="Darstellung">
+            {([['light', 'Hell'], ['dark', 'Dunkel'], ['auto', 'Auto']] as const).map(([value, label]) => (
+              <button key={value} aria-pressed={theme === value} onClick={() => { setTheme(value); setThemePref(value); }}>{label}</button>
+            ))}
+          </span>
+        </div>
         <div className="list-item">
           <span className="list-item__main">Speicher-Animation</span>
           <span className="seg" role="group" aria-label="Speicher-Animation">
