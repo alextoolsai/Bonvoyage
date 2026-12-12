@@ -365,15 +365,19 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
 
       {amountActive && !typing && (
         <div className="keypad-panel">
-          <div className="keypad-panel__bar">
-            <button className="link" onClick={() => setAmountActive(false)}>Fertig</button>
-          </div>
           <Keypad allowComma={currencyDecimals(currency) > 0} onKey={(k) => setInput((s) => applyKey(s, k, currency))} />
         </div>
       )}
-      <button className="btn" disabled={amountMinor <= 0} onClick={save} onPointerDown={(e) => typing && e.preventDefault()}>
-        Speichern
-      </button>
+      {/* While the keypad is open the button only folds it away, so details can be added before saving. */}
+      {amountActive && !typing ? (
+        <button className="btn" disabled={amountMinor <= 0} onClick={() => setAmountActive(false)}>
+          Weiter
+        </button>
+      ) : (
+        <button className="btn" disabled={amountMinor <= 0} onClick={save} onPointerDown={(e) => typing && e.preventDefault()}>
+          Speichern
+        </button>
+      )}
 
       {sheet === 'category' && (
         <Sheet title="Kategorie wählen" onClose={() => setSheet(null)}>
