@@ -60,6 +60,8 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const [rateLoading, setRateLoading] = useState(false);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [typing, setTyping] = useState(false);
+  // The keypad only shows while the amount is being edited. New expenses start there (fastest path).
+  const [amountActive, setAmountActive] = useState(!existing);
   const [saved, setSaved] = useState<Expense | null>(null);
   const [animate, setAnimate] = useState(true);
 
@@ -235,13 +237,26 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
         <span />
       </div>
 
-      <div className="qe__scroll">
+      <div
+        className="qe__scroll"
+        onPointerDown={(e) => {
+          if (!(e.target as HTMLElement).closest('.qe__big')) setAmountActive(false);
+        }}
+      >
         <div className="qe__amount">
-          <span className={`qe__big${input === '' ? ' qe__big--empty' : ''}`}>{formatInput(input)}</span>
+          <button
+            className={`qe__big${input === '' ? ' qe__big--empty' : ''}${amountActive ? ' qe__big--active' : ''}`}
+            aria-label="Betrag eingeben"
+            aria-expanded={amountActive}
+            onClick={() => setAmountActive(true)}
+          >
+            {formatInput(input)}
+          </button>
           <button className="cur-chip" onClick={() => setSheet('currency')} aria-label={`Währung ${currency} ändern`}>
             {currency}
           </button>
         </div>
+        {!amountActive && input === '' && <p className="qe__tap-hint">Betrag antippen</p>}
         <p className="qe__conv">
           {currency === 'EUR' ? (
             payment === 'card' && trip.cardFeePct > 0 ? `inkl. ${formatRate(trip.cardFeePct)} % Kartenaufschlag: ${formatEur(eurCents)}` : 'Betrag in Euro'
@@ -264,7 +279,10 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
             setDescription(e.target.value);
             setDescTouched(true);
           }}
-          onFocus={() => setTyping(true)}
+          onFocus={() => {
+            setTyping(true);
+            setAmountActive(false);
+          }}
           onBlur={() => setTyping(false)}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
@@ -345,7 +363,14 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
         )}
       </div>
 
-      {!typing && <Keypad allowComma={currencyDecimals(currency) > 0} onKey={(k) => setInput((s) => applyKey(s, k, currency))} />}
+      {amountActive && !typing && (
+        <div className="keypad-panel">
+          <div className="keypad-panel__bar">
+            <button className="link" onClick={() => setAmountActive(false)}>Fertig</button>
+          </div>
+          <Keypad allowComma={currencyDecimals(currency) > 0} onKey={(k) => setInput((s) => applyKey(s, k, currency))} />
+        </div>
+      )}
       <button className="btn" disabled={amountMinor <= 0} onClick={save} onPointerDown={(e) => typing && e.preventDefault()}>
         Speichern
       </button>
