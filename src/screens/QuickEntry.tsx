@@ -8,14 +8,15 @@ import { Icon } from '../components/Icon';
 import { Keypad } from '../components/Keypad';
 import { Sheet } from '../components/Sheet';
 import { SaveAnimation } from '../components/SaveAnimation';
-import { OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
+import { ACCOMMODATION_CATEGORY_ID, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
+import { unitLabel } from '../lib/periods';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
-import { applyKey, currencyDecimals, formatEur, formatInput, formatRate, inputToMinor, minorToInput, parseRate, toEurCents } from '../lib/money';
+import { applyKey, currencyDecimals, formatEur, formatInput, formatMinor, formatRate, inputToMinor, minorToInput, parseRate, toEurCents } from '../lib/money';
 import { placeForDate } from '../lib/places';
 import { assignmentFields, assignmentOf, type Assignment } from '../lib/assignment';
 import { ModeIcons } from '../components/LegSheet';
 import { isEqualSplitOf, splitEqual, splitOnlyMe } from '../lib/split';
-import type { CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
+import type { BudgetMode, CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
 type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | null;
@@ -42,7 +43,13 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const rules = useLiveQuery(() => db.learnedRules.toArray(), []) ?? [];
   const today = todayISO();
 
-  const [input, setInput] = useState(existing ? minorToInput(existing.amountMinor, existing.currency) : '');
+  const existingDaily = existing?.period && existing.period.days > 1 && existing.period.mode === 'daily' ? existing.period.days : 1;
+  // In "per day" mode the amount field holds the daily rate; the stored amountMinor is always the total.
+  const [input, setInput] = useState(existing ? minorToInput(Math.round(existing.amountMinor / existingDaily), existing.currency) : '');
+  const [periodOn, setPeriodOn] = useState(!!existing?.period && existing.period.days > 1);
+  const [periodMode, setPeriodMode] = useState<BudgetMode>(existing?.period?.mode ?? 'total');
+  const [periodStart, setPeriodStart] = useState<ISODate | null>(existing?.period?.start ?? null);
+  const [periodDays, setPeriodDays] = useState(String(existing?.period?.days ?? 7));
   const [currency, setCurrency] = useState(existing?.currency ?? trip.currencies[0] ?? 'EUR');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [descTouched, setDescTouched] = useState(false);
@@ -125,8 +132,12 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currency, date, rate?.manual]);
 
-  const amountMinor = inputToMinor(input, currency);
-  const eurCents = rate ? toEurCents(amountMinor, currency, rate.rate, payment, trip.cardFeePct) : NaN;
+  const enteredMinor = inputToMinor(input, currency);
+  const daysNum = Math.floor(Number(periodDays));
+  const periodValid = periodOn && Number.isFinite(daysNum) && daysNum >= 2 && daysNum <= 366;
+  const amountMinor = periodValid && periodMode === 'daily' ? enteredMinor * daysNum : enteredMinor;
+  const effPeriodStart = periodStart ?? date;
+  const eurCents = rate ? toEurCents(enteredMinor, currency, rate.rate, payment, trip.cardFeePct) : NaN;
   const place = placeForDate(places, date);
   const assignedRoute = assignment.kind === 'route' ? routes.find((r) => r.key === assignment.key) : undefined;
   const assignmentLabel = (() => {
@@ -182,7 +193,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
       updatedAt: now,
       createdBy: existing?.createdBy ?? me.id,
       ...assignmentFields(assignment),
-      ...(existing?.period ? { period: existing.period } : {}),
+      ...(periodValid ? { period: { start: effPeriodStart, days: daysNum, mode: periodMode } } : {}),
     };
     await saveExpense(expense);
     if (categorySource === 'manual' && expense.description) await learnRule(expense.description, categoryId);
@@ -211,6 +222,8 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
     setSplitChoice('me');
     setIsPrepaid(false);
     setIsPrivate(false);
+    setPeriodOn(false);
+    setPeriodStart(null);
     setNote('');
     setShowNote(false);
     setPayerId(me.id);
@@ -363,10 +376,51 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
         <div className="extras">
           <button aria-pressed={isPrepaid} onClick={() => setIsPrepaid(!isPrepaid)}>{isPrepaid ? '✓ Vorab' : '+ Vorab'}</button>
           <span className="sep">·</span>
+          <button aria-pressed={periodOn} onClick={() => setPeriodOn(!periodOn)}>{periodOn ? '✓ Zeitraum' : '+ Zeitraum'}</button>
+          <span className="sep">·</span>
           <button aria-pressed={showNote} onClick={() => setShowNote(!showNote)}>{showNote ? '✓ Notiz' : '+ Notiz'}</button>
           <span className="sep">·</span>
           <button aria-pressed={isPrivate} onClick={() => setIsPrivate(!isPrivate)}>{isPrivate ? '✓ Privat' : '+ Privat'}</button>
         </div>
+        {periodOn && (() => {
+          const night = categoryId === ACCOMMODATION_CATEGORY_ID;
+          const units = unitLabel(night, true);
+          return (
+            <div className="qe-card period-card">
+              <div className="qe-row">
+                <span className="qe-row__label">Betrag ist</span>
+                <span className="seg">
+                  <button aria-pressed={periodMode === 'total'} onClick={() => setPeriodMode('total')}>Gesamt</button>
+                  <button aria-pressed={periodMode === 'daily'} onClick={() => setPeriodMode('daily')}>Pro {unitLabel(night)}</button>
+                </span>
+              </div>
+              <div className="period-card__fields">
+                <label className="field">
+                  <span className="field__label">Ab</span>
+                  <input className="input" type="date" value={effPeriodStart} onChange={(e) => e.target.value && setPeriodStart(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{units}</span>
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    value={periodDays}
+                    onChange={(e) => setPeriodDays(e.target.value.replace(/\D/g, ''))}
+                    onFocus={(e) => { setTyping(true); e.target.select(); }}
+                    onBlur={() => setTyping(false)}
+                  />
+                </label>
+              </div>
+              <p className="hint" style={{ margin: '0 2px 4px' }}>
+                {!periodValid
+                  ? `Bitte 2 bis 366 ${units} angeben.`
+                  : periodMode === 'daily'
+                    ? `${formatMinor(enteredMinor, currency)} × ${daysNum} ${units} = ${formatMinor(amountMinor, currency)}, verteilt ${formatShortDate(effPeriodStart)} – ${formatShortDate(addDays(effPeriodStart, daysNum - 1))}`
+                    : `${formatMinor(Math.round(amountMinor / daysNum), currency)} pro ${unitLabel(night)}, verteilt ${formatShortDate(effPeriodStart)} – ${formatShortDate(addDays(effPeriodStart, daysNum - 1))}`}
+              </p>
+            </div>
+          );
+        })()}
         {showNote && (
           <textarea
             className="input"

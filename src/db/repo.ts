@@ -2,7 +2,7 @@ import { db } from './db';
 import { todayISO } from '../lib/dates';
 import { fetchEcbRate, isRateFinal, rateQueryDate } from '../lib/rates';
 import { normalizeTerm } from '../lib/categories';
-import type { Expense, ISODate, Leg, Person, Place, Trip } from '../lib/types';
+import type { Expense, ISODate, Leg, Person, Place, Trip, BudgetMode } from '../lib/types';
 
 // ---------- settings ----------
 
@@ -37,6 +37,9 @@ export interface NewTripInput {
   currency: string;
   companionName?: string;
   cardFeePct: number;
+  budgetMode?: BudgetMode;
+  /** EUR cents, total or per day. */
+  budgetAmount?: number;
 }
 
 export async function createTrip(input: NewTripInput): Promise<Trip> {
@@ -60,8 +63,8 @@ export async function createTrip(input: NewTripInput): Promise<Trip> {
       endDate: input.endDate,
       homeCurrency: 'EUR',
       currencies: [input.currency],
-      budgetMode: 'total',
-      budgetAmount: 0,
+      budgetMode: input.budgetMode ?? 'total',
+      budgetAmount: input.budgetAmount ?? 0,
       cardFeePct: input.cardFeePct,
       participantIds,
       defaultSplit: 'me',

@@ -375,3 +375,26 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .leg-row .mode-mini svg { width: 17px; height: 17px; }
 .qe-row__value--auto { color: var(--text-2); font-weight: 500; }
 .tag--place { background: var(--seg-bg); color: var(--text-2); }
+
+.budget-input { display: flex; gap: 8px; align-items: center; }
+.budget-input .input { flex: 1; min-width: 0; }
+.budget-input .seg { flex: none; }
+.hero__bar--over > span { background: #fdba8c; }
+.hero__link { color: var(--hero-accent); font-weight: 600; }
+.notice--yellow { background: #fef7e0; color: #7a5300; }
+:root[data-theme='dark'] .notice--yellow { background: #3a2f0e; color: #f5d27a; }
+.budget-card { margin-top: 14px; padding: 16px 18px; }
+.budget-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.budget-card__title { font-weight: 600; font-size: 17px; }
+.budget-bar { display: flex; height: 8px; background: var(--seg-bg); border-radius: 99px; overflow: hidden; margin: 12px 0 10px; }
+.budget-bar__pre { background: #94a3b8; }
+.budget-bar__site { background: var(--accent); }
+.budget-card__legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--text-2); }
+.budget-card__legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+.dot--pre { background: #94a3b8; }
+.dot--site { background: var(--accent); }
+.budget-card__scope { margin-top: 12px; display: flex; }
+.budget-card__scope button { flex: 1; }
+.period-card { margin-top: 10px; }
+.period-card__fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding-top: 10px; }
+.period-card__fields .field { margin-bottom: 8px; min-width: 0; }

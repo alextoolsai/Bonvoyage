@@ -5,11 +5,12 @@ import { LegSheet, ModeIcons } from '../components/LegSheet';
 import { TransportIcon } from '../components/TransportIcon';
 import type { TripData } from '../data/useTripData';
 import { formatDayHeader, todayISO } from '../lib/dates';
-import { sumMyEur } from '../lib/derive';
+import { myEur } from '../lib/derive';
+import { groupByListDate, portionOn } from '../lib/periods';
+import { portionPlaceShares } from '../lib/budget';
 import { interleave, modeLabel, routesOnDate, type Route } from '../lib/legs';
 import { formatEur } from '../lib/money';
 import { placesOnDate } from '../lib/places';
-import { placeFraction } from '../lib/assignment';
 import type { Expense } from '../lib/types';
 
 export function Days({ data }: { data: TripData }) {
@@ -22,16 +23,29 @@ export function Days({ data }: { data: TripData }) {
   const selectedRoute = routeFilter ? routes.find((r) => r.key === routeFilter) : undefined;
 
   let filtered = expenses;
-  if (placeFilter) filtered = expenses.filter((e) => placeFraction(e, places, placeFilter) > 0);
-  else if (selectedRoute) filtered = expenses.filter((e) => e.routeKey === selectedRoute.key || (e.date === selectedRoute.date && !e.routeKey));
+  if (selectedRoute) filtered = expenses.filter((e) => e.routeKey === selectedRoute.key || (e.date === selectedRoute.date && !e.routeKey));
 
-  const byDate = new Map<string, Expense[]>();
-  for (const e of filtered) {
-    const list = byDate.get(e.date) ?? [];
-    list.push(e);
-    byDate.set(e.date, list);
+  const byDate = groupByListDate(filtered);
+  if (placeFilter) {
+    // Keep a row only on the days it counts for this place (period shares by the place of each day).
+    for (const [date, list] of byDate) {
+      const kept = list.filter((e) => portionPlaceShares(e, portionOn(e, date) ? date : e.date, places).some((s) => s.placeId === placeFilter));
+      if (kept.length) byDate.set(date, kept);
+      else byDate.delete(date);
+    }
+  } else if (selectedRoute) {
+    for (const [date, list] of byDate) {
+      const kept = list.filter((e) => date === e.date || e.routeKey === selectedRoute.key);
+      if (kept.length) byDate.set(date, kept);
+      else byDate.delete(date);
+    }
   }
+  // Future days that only carry shares of booked periods would push today down: leave them out.
+  for (const [date, list] of byDate) if (date > today && list.every((e) => e.date !== date)) byDate.delete(date);
   const dates = [...byDate.keys()].sort((a, b) => b.localeCompare(a));
+  /** My EUR on a day: sum of the day portions shown (a booking outside its period counts 0 there). */
+  const daySum = (list: Expense[], date: string) =>
+    list.reduce((sum, e) => sum + myEur(e, trip, me.id) * (portionOn(e, date)?.fraction ?? 0), 0);
   const allDays = new Set(expenses.map((e) => e.date)).size;
 
   return (
@@ -98,7 +112,8 @@ export function Days({ data }: { data: TripData }) {
       )}
 
       {dates.map((date) => {
-        const list = byDate.get(date)!.sort((a, b) => b.createdAt - a.createdAt);
+        // Normal rows first, grey daily shares of earlier bookings at the end.
+        const list = byDate.get(date)!.sort((a, b) => Number(a.date !== date) - Number(b.date !== date) || b.createdAt - a.createdAt);
         const placeLabel = placesOnDate(places, date).map((p) => p.name).join(' → ');
         const travelModes = routesOnDate(routes, date).flatMap((r) => r.leg?.modes ?? []);
         return (
@@ -109,10 +124,10 @@ export function Days({ data }: { data: TripData }) {
                 {placeLabel && <span className="day-head__place"> · {placeLabel}</span>}
                 {travelModes.length > 0 && <> <ModeIcons modes={[...new Set(travelModes)]} /></>}
               </span>
-              <span className="day-head__sum">{formatEur(sumMyEur(list, trip, me.id))}</span>
+              <span className="day-head__sum">{formatEur(daySum(list, date))}</span>
             </div>
             <div className="card card--list">
-              {list.map((e) => <ExpenseRow key={e.id} expense={e} data={data} />)}
+              {list.map((e) => <ExpenseRow key={e.id} expense={e} data={data} date={date} />)}
             </div>
           </section>
         );

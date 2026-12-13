@@ -26,6 +26,7 @@ const DEFS: Def[] = [
   ['15af7b83-1f3a-424b-a265-9ac26ade8414', '📦', 'Sonstiges', '#8A94A3', []],
 ];
 
+export const ACCOMMODATION_CATEGORY_ID = 'c79011d2-8a30-4e4e-a01f-4bba19c409d7';
 export const OTHER_CATEGORY_ID = '15af7b83-1f3a-424b-a265-9ac26ade8414';
 export const ATM_FEE_CATEGORY_ID = '13b95c93-a0f2-4652-92e0-ae0dc239ff07';
 

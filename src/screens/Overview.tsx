@@ -7,16 +7,19 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { TripSwitcher } from '../components/TripSwitcher';
 import type { TripData } from '../data/useTripData';
 import { daysInclusive, diffDays, formatShortDate, todayISO } from '../lib/dates';
-import { sumMyEur } from '../lib/derive';
 import { formatEurWhole } from '../lib/money';
 import { placeForDate } from '../lib/places';
-import { placeFraction } from '../lib/assignment';
-import { myEur } from '../lib/derive';
+import { budgetStatus, placeStats, type Scope } from '../lib/budget';
+import { listDates } from '../lib/periods';
+
+const SCOPE_KEY = 'bv-scope';
 
 export function Overview({ data }: { data: TripData }) {
   const navigate = useNavigate();
   const { trip, places, legs, expenses, me } = data;
   const [editRoute, setEditRoute] = useState<Route | null>(null);
+  const [scope, setScopeState] = useState<Scope>(() => (localStorage.getItem(SCOPE_KEY) === 'group' ? 'group' : 'me'));
+  const setScope = (v: Scope) => { setScopeState(v); localStorage.setItem(SCOPE_KEY, v); };
   const today = todayISO();
   const tripDays = daysInclusive(trip.startDate, trip.endDate);
   const dayNo = diffDays(trip.startDate, today) + 1;
@@ -27,14 +30,22 @@ export function Overview({ data }: { data: TripData }) {
   else if (dayNo > tripDays) eyebrow = 'Reise beendet';
   else eyebrow = `Tag ${dayNo} von ${tripDays}${currentPlace ? ` · ${currentPlace.name}` : ''}`;
 
-  const todays = expenses.filter((e) => e.date === today).sort((a, b) => b.createdAt - a.createdAt);
-  const todayEur = sumMyEur(todays, trip, me.id);
-  const prepaid = sumMyEur(expenses.filter((e) => e.isPrepaid), trip, me.id);
-  const onSite = expenses.filter((e) => !e.isPrepaid);
-  const onSiteEur = sumMyEur(onSite, trip, me.id);
-  const elapsed = Math.min(Math.max(dayNo, 0), tripDays);
+  const group = data.participants.length > 1;
+  const effScope: Scope = group ? scope : 'me';
+  const s = budgetStatus(trip, expenses, me.id, today, effScope);
+  const scopeLabel = effScope === 'me' ? 'dein Anteil' : 'Gruppe gesamt';
+  const todays = expenses
+    .filter((e) => listDates(e).includes(today))
+    .sort((a, b) => Number(a.date !== today) - Number(b.date !== today) || b.createdAt - a.createdAt);
   const localCurrency = trip.currencies[0];
   const lastRate = [...expenses].filter((e) => e.currency === localCurrency).sort((a, b) => b.date.localeCompare(a.date))[0]?.rate;
+  const local = (eurCents: number) =>
+    localCurrency && localCurrency !== 'EUR' && lastRate
+      ? `≈ ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format((eurCents / 100) * lastRate)} ${localCurrency}`
+      : null;
+  const hasBudget = s.budget > 0;
+  const showAvailable = hasBudget && s.availableToday !== undefined && s.dailyTarget !== undefined;
+  const spentTotal = s.prepaid + s.soFar;
 
   return (
     <div className="page">
@@ -49,27 +60,99 @@ export function Overview({ data }: { data: TripData }) {
       </header>
 
       <section className="hero">
-        <p className="hero__label">Heute ausgegeben · dein Anteil</p>
-        <div className="hero__amount">
-          <span className="hero__big">{formatEurWhole(todayEur)}</span>
-          {localCurrency && localCurrency !== 'EUR' && lastRate && (
-            <span className="hero__sub">≈ {new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format((todayEur / 100) * lastRate)} {localCurrency}</span>
-          )}
-        </div>
-        <div className="hero__foot">
-          <span>Vor Ort bisher {formatEurWhole(onSiteEur)}</span>
-          <span>{elapsed > 0 ? `Ø ${formatEurWhole(onSiteEur / elapsed)}/Tag` : 'Budget folgt in M2'}</span>
-        </div>
+        {showAvailable ? (
+          <>
+            <p className="hero__label">
+              {s.availableToday! >= 0 ? 'Heute noch verfügbar' : 'Heute über dem Tagesziel'}
+              {group ? ` · ${scopeLabel}` : ''}
+            </p>
+            <div className="hero__amount">
+              <span className="hero__big">{formatEurWhole(Math.abs(s.availableToday!))}</span>
+              {local(Math.abs(s.availableToday!)) && <span className="hero__sub">{local(Math.abs(s.availableToday!))}</span>}
+            </div>
+            <div className={`hero__bar${s.availableToday! < 0 ? ' hero__bar--over' : ''}`} aria-hidden="true">
+              <span style={{ width: `${Math.min(100, s.dailyTarget! > 0 ? (s.spentToday / s.dailyTarget!) * 100 : 100)}%` }} />
+            </div>
+            <div className="hero__foot">
+              <span>Heute {formatEurWhole(s.spentToday)} ausgegeben</span>
+              <span>Tagesziel {formatEurWhole(Math.max(0, s.dailyTarget!))}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="hero__label">Heute ausgegeben · {scopeLabel}</p>
+            <div className="hero__amount">
+              <span className="hero__big">{formatEurWhole(s.spentToday)}</span>
+              {local(s.spentToday) && <span className="hero__sub">{local(s.spentToday)}</span>}
+            </div>
+            <div className="hero__foot">
+              <span>Vor Ort bisher {formatEurWhole(s.soFar)}</span>
+              {hasBudget ? (
+                <span>Budget {formatEurWhole(s.budget)}</span>
+              ) : (
+                <Link to="/reise" className="hero__link">Budget festlegen</Link>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
-      {prepaid > 0 && (
-        <div className="notice notice--info">
-          <Icon name="info" />
+      {s.warning !== 'none' && s.forecast !== undefined && (
+        <div className={`notice${s.warning === 'yellow' ? ' notice--yellow' : ''}`} role="status">
+          <Icon name="warning" />
           <div>
-            <strong>Vorab bezahlt: {formatEurWhole(prepaid)}</strong>
-            Flug, Versicherung & Co. zählen zum Gesamtbudget, nicht zum Tagesdurchschnitt.
+            <strong>
+              Prognose {formatEurWhole(s.forecast)} –{' '}
+              {s.forecast > s.budget ? `${formatEurWhole(s.forecast - s.budget)} über Budget` : s.forecast === s.budget ? 'genau am Budget' : `${Math.round((s.forecast / s.budget) * 100)} % vom Budget`}
+              {s.forecastProvisional ? ' (vorläufig)' : ''}
+            </strong>
+            {s.savePerDay !== undefined && s.savePerDay > 0
+              ? `Mit ${formatEurWhole(s.savePerDay)} weniger pro Tag bleibst du im Rahmen von ${formatEurWhole(s.budget)}.`
+              : `Noch ${formatEurWhole(s.budget - s.forecast)} Luft bis ${formatEurWhole(s.budget)} – etwas sparsamer bleiben.`}
           </div>
         </div>
+      )}
+
+      {hasBudget ? (
+        <section className="card budget-card">
+          <div className="budget-card__head">
+            <span className="budget-card__title">Budget</span>
+            <span className="muted">{formatEurWhole(spentTotal)} von {formatEurWhole(s.budget)}</span>
+          </div>
+          <div className="budget-bar" aria-hidden="true">
+            <span className="budget-bar__pre" style={{ width: `${Math.min(100, (s.prepaid / s.budget) * 100)}%` }} />
+            <span className="budget-bar__site" style={{ width: `${Math.max(0, Math.min(100 - (s.prepaid / s.budget) * 100, (s.soFar / s.budget) * 100))}%` }} />
+          </div>
+          <div className="budget-card__legend">
+            <span><i className="dot dot--pre" /> Vorab {formatEurWhole(s.prepaid)}</span>
+            <span><i className="dot dot--site" /> Vor Ort {formatEurWhole(s.soFar)}</span>
+            {s.avgPerDay !== undefined && <span>Ø {formatEurWhole(s.avgPerDay)}/Tag</span>}
+          </div>
+          {s.warning === 'none' && s.forecast !== undefined && (
+            <p className="muted small" style={{ margin: '10px 0 0' }}>
+              Prognose {formatEurWhole(s.forecast)}{s.forecastProvisional ? ' (vorläufig)' : ''} · im Rahmen
+            </p>
+          )}
+          {s.fixedFuture > 0 && (
+            <p className="muted small" style={{ margin: '4px 0 0' }}>Bereits gebucht für die kommenden Tage: {formatEurWhole(s.fixedFuture)}</p>
+          )}
+          {group && (
+            <span className="seg budget-card__scope" role="group" aria-label="Berechnung">
+              <button aria-pressed={scope === 'me'} onClick={() => setScope('me')}>Mein Anteil</button>
+              <button aria-pressed={scope === 'group'} onClick={() => setScope('group')}>Gruppe gesamt</button>
+            </span>
+          )}
+        </section>
+      ) : (
+        s.prepaid > 0 && (
+          <div className="notice notice--info">
+            <Icon name="info" />
+            <div>
+              <strong>Vorab bezahlt: {formatEurWhole(s.prepaid)}</strong>
+              Flug, Versicherung & Co. zählen zum Gesamtbudget, nicht zum Tagesdurchschnitt.
+            </div>
+          </div>
+        )
       )}
 
       {places.length > 0 && (
@@ -94,16 +177,15 @@ export function Overview({ data }: { data: TripData }) {
                 );
               }
               const p = item.place;
-              const isNow = currentPlace?.id === p.id;
-              const started = p.from <= today;
-              const daysThere = started ? Math.min(daysInclusive(p.from, p.to), daysInclusive(p.from, today)) : 0;
-              const spent = onSite.reduce((sum, e) => sum + myEur(e, trip, me.id) * placeFraction(e, places, p.id), 0);
+              const st = placeStats(p, places, expenses, trip, me.id, today, effScope);
+              const isNow = st.isCurrent;
+              const started = !st.isFuture;
               return (
                 <button key={p.id} className={`place${isNow ? ' place--now' : ''}`} onClick={() => navigate(`/tage?ort=${p.id}`)}>
                   <div className="place__name">{p.name}</div>
-                  <div className="place__val">{started && daysThere > 0 ? formatEurWhole(spent / daysThere) : '–'}</div>
+                  <div className="place__val">{st.perDay !== undefined ? formatEurWhole(st.perDay) : '–'}</div>
                   <div className="place__sub">
-                    {!started ? `ab ${formatShortDate(p.from)}` : isNow ? 'pro Tag · jetzt' : `pro Tag · ${daysThere} T.`}
+                    {!started || st.days === 0 ? `ab ${formatShortDate(p.from)}` : isNow ? 'pro Tag · jetzt' : `pro Tag · ${st.days} T.`}
                   </div>
                 </button>
               );
@@ -124,7 +206,7 @@ export function Overview({ data }: { data: TripData }) {
             Tippe unten auf <strong>+</strong>.
           </p>
         ) : (
-          todays.map((e) => <ExpenseRow key={e.id} expense={e} data={data} />)
+          todays.map((e) => <ExpenseRow key={e.id} expense={e} data={data} date={today} />)
         )}
       </section>
       {editRoute && <LegSheet route={editRoute} tripId={trip.id} onClose={() => setEditRoute(null)} />}
