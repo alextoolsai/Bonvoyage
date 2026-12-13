@@ -160,7 +160,7 @@ Antippen überspringt zur Bestätigung. Bei `prefers-reduced-motion` nur die Bes
 - [x] **M1 Grundgerüst:** Projekt, PWA, Deploy auf GitHub Pages, Dexie-Schema, Reisen und Orte anlegen/bearbeiten, Schnelleingabe mit Ziffernfeld, Tagesliste, Bearbeiten/Löschen, Wechselkurse mit Cache, Speicher-Animation. Ergebnis: auf dem iPhone installierbar.
 - [x] **M2 Logik:** Kategorien inkl. Emojis und Auto-Zuordnung, Zeiträume/Tagessätze, Ortsanteile, Aufteilung und Salden, Budget mit Prognose und Warnungen. Vollständige Vitest-Abdeckung der Rechenlogik.
 - [x] **M3 Auswertung und Sicherheit:** Analyse (Ring, Tagesbalken, Ortsvergleich, Filter, Mein Anteil/Gruppe, Kennzahlen), Export JSON/CSV, Import, Backup-Erinnerung alle 3 Tage, Papierkorb.
-- [ ] **Feinschliff vor M4** (Nutzerwunsch 13.12.2026): erst App „fertig“ machen, dann M4. Kopfzeile ☰ = Reise (Orte, Strecken, Hin-/Rückreise, Budgets), ⚙ = Einstellungen; Strecken mit Abfahrt/Ankunft/Nummer je Verkehrsmittel; nächster Meilenstein auf der Übersicht; Einführung als Hinweise in der App.
+- [ ] **Feinschliff vor M4** (Nutzerwunsch 13.12.2026): erst App „fertig“ machen, dann M4. Kopfzeile ☰ = Reise (Orte, Strecken, Hin-/Rückreise, Budgets), ⚙ = Einstellungen; Strecken, Hin- und Rückreise als Etappen-Liste (beliebig viele, je Etappe Verkehrsmittel, Nummer, Abfahrt, Ankunft, Zwischenstopp-Ort); nächster Meilenstein auf der Übersicht; Einführung als Hinweise in der App.
 - [ ] **M4 Gemeinsam:** Firebase-Sync, Einladung per Link, Anmeldung (Apple/Google/E-Mail), Verknüpfung mit Person, „erfasst von“, Privat-Ausgaben bleiben lokal.
 - [ ] **Später:** Reisevergleich, Foto vom Beleg, Alltagsmodus mit Monatsbudget und Abos.
 

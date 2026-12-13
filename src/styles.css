@@ -547,3 +547,28 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .place { scroll-snap-align: start; }
 .donut__center { transition: opacity 0.5s ease 0.25s, transform 0.5s ease 0.25s; }
 .donut__center--hidden { opacity: 0; transform: scale(0.92); transition: none; }
+/* Ring: thinner stroke → larger hole; centre text fits itself; legend names wrap instead of being cut. */
+.donut { width: 136px; height: 136px; }
+.donut__center { padding: 0 8px; text-align: center; line-height: 1.15; gap: 2px; }
+.donut__total, .donut__avg { white-space: nowrap; display: block; }
+.legend__name { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.2; }
+.legend__row { align-items: center; padding: 5px 0; }
+.legend__val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 340px) {
+  .ring-card { flex-direction: column; }
+  .legend { width: 100%; }
+}
+.legend__name { overflow-wrap: normal; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }
+.ring-card { gap: 12px; }
+.legend__row { font-size: 14.5px; gap: 7px; }
+.chart-card__head { flex-wrap: wrap; row-gap: 2px; } .chart-card__title { flex: none; }
+.segment__head { justify-content: space-between; margin-bottom: 8px; }
+.segment__no { font-weight: 600; }
+.segment__head .icon-btn svg { width: 18px; height: 18px; color: var(--text-3); }
+.mode-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+.mode-chip { display: grid; place-items: center; min-height: 40px; border-radius: 10px; background: var(--seg-bg); color: var(--text-2); border: 2px solid transparent; }
+.mode-chip svg { width: 20px; height: 20px; }
+.mode-chip[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.segment__times .field { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 10px; }
+.segment__times .field__label { margin: 0; }
+.segment__times .field__label { padding-left: 4px; }

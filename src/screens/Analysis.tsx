@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { TripData } from '../data/useTripData';
 import { subBudgets } from '../lib/budget';
@@ -137,7 +137,9 @@ export function Analysis({ data }: { data: TripData }) {
           <section className="card chart-card">
             <div className="chart-card__head">
               <span className="chart-card__title">Pro Tag{withPrepaid ? ' · bisher vor Ort' : ''}</span>
-              {a.targetPerDay !== undefined && a.bars.length > 0 && <span className="muted small">Linie = Tagesziel {formatEurWhole(a.targetPerDay)}</span>}
+              {a.targetPerDay !== undefined && a.bars.length > 0 && (
+                <span className="muted small">{a.targetPerDay > 0 ? `Linie = Tagesziel ${formatEurWhole(a.targetPerDay)}` : 'Budget schon verplant'}</span>
+              )}
             </div>
             {a.bars.length > 0 ? <DayBars a={a} /> : <p className="muted small" style={{ margin: 0 }}>Startet mit dem ersten Reisetag ({formatShortDate(trip.startDate)}).</p>}
           </section>
@@ -230,6 +232,24 @@ function Kpi({ label, value, sub, onClick }: { label: string; value: string; sub
 
 /** Ring chart of the category slices (own SVG, no library). */
 const SWEEP_MS = 900;
+const RING_W = 15;
+
+/**
+ * Text that shrinks until it fits into `width` × the ring's width (the inner hole),
+ * so large totals like "12.345 €" never run into the ring.
+ */
+function FitText({ children, className, max, width }: { children: string; className: string; max: number; width: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.closest('.donut');
+    if (!el || !box) return;
+    el.style.fontSize = `${max}px`;
+    const avail = box.clientWidth * width;
+    if (el.scrollWidth > avail) el.style.fontSize = `${Math.max(9, Math.floor((max * avail) / el.scrollWidth))}px`;
+  }, [children, max, width]);
+  return <span ref={ref} className={className}>{children}</span>;
+}
 
 function Donut({ a, color }: { a: AnalysisResult; color: (id: string) => string }) {
   const r = 52;
@@ -260,7 +280,7 @@ function Donut({ a, color }: { a: AnalysisResult; color: (id: string) => string 
               ? `stroke-dasharray ${(len / c) * SWEEP_MS}ms linear ${(offset / c) * SWEEP_MS}ms`
               : phase === 'done' ? 'stroke-dasharray 0.35s ease, stroke-dashoffset 0.35s ease' : 'none';
             const el = (
-              <circle key={s.categoryId} cx="70" cy="70" r={r} fill="none" stroke={color(s.categoryId)} strokeWidth="22"
+              <circle key={s.categoryId} cx="70" cy="70" r={r} fill="none" stroke={color(s.categoryId)} strokeWidth={RING_W}
                 style={{ strokeDasharray: `${shown} ${c - shown}`, strokeDashoffset: -offset, transition }} />
             );
             offset += len;
@@ -269,8 +289,8 @@ function Donut({ a, color }: { a: AnalysisResult; color: (id: string) => string 
         </g>
       </svg>
       <div className={`donut__center${phase === 'start' ? ' donut__center--hidden' : ''}`}>
-        <span className="donut__total">{formatEurWhole(a.total)}</span>
-        {a.avgPerDay !== undefined ? <span className="donut__avg">Ø {formatEurWhole(a.avgPerDay)} / Tag</span> : <span className="donut__avg">vorab</span>}
+        <FitText className="donut__total" max={24} width={0.56}>{formatEurWhole(a.total)}</FitText>
+        <FitText className="donut__avg" max={12} width={0.5}>{a.avgPerDay !== undefined ? `Ø ${formatEurWhole(a.avgPerDay)} / Tag` : 'vorab & gebucht'}</FitText>
       </div>
     </div>
   );
@@ -282,7 +302,7 @@ function DayBars({ a }: { a: AnalysisResult }) {
   const many = a.bars.length > 16;
   return (
     <div className="bars" role="img" aria-label="Ausgaben pro Tag">
-      {a.targetPerDay !== undefined && <span className="bars__target" style={{ bottom: BAR_LABEL_H + (a.targetPerDay / max) * BAR_PLOT_H }} />}
+      {a.targetPerDay !== undefined && a.targetPerDay > 0 && <span className="bars__target" style={{ bottom: BAR_LABEL_H + (a.targetPerDay / max) * BAR_PLOT_H }} />}
       {a.bars.map((b, i) => {
         const over = a.targetPerDay !== undefined && b.eur > a.targetPerDay;
         const day = Number(b.date.slice(8));

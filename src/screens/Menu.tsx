@@ -177,7 +177,7 @@ function JourneyRow({ label, segments, onClick }: { label: string; segments?: Le
       <span aria-hidden="true">{label === 'Hinreise' ? '↘' : '↗'}</span>
       {segments?.length ? (
         <>
-          <ModeIcons modes={segments.map((x) => x.mode)} />
+          <ModeIcons modes={[...new Set(segments.map((x) => x.mode))]} />
           <span className="list-item__main">{label}{when ? ` · ${when}` : ''}{segmentSummary(segments) ? ` · ${segmentSummary(segments)}` : ''}</span>
         </>
       ) : (

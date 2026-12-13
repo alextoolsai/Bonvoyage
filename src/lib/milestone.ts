@@ -34,6 +34,8 @@ export function segmentSummary(segments: LegSegment[]): string | undefined {
       return n.toLowerCase().startsWith(label.toLowerCase()) ? n : `${label} ${n}`;
     })
     .filter(Boolean);
+  const stops = segments.slice(0, -1).map((s) => s.to?.trim()).filter(Boolean);
+  if (stops.length) parts.push(`über ${stops.join(', ')}`);
   const arrive = timeOf(segments[segments.length - 1]?.arriveAt);
   if (arrive) parts.push(`an ${arrive}`);
   return parts.length ? parts.join(' · ') : undefined;

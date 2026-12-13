@@ -50,6 +50,8 @@ export interface LegSegment {
   number?: string;
   departAt?: string;
   arriveAt?: string;
+  /** Where this part ends if it is a stopover, e.g. "Doha" (empty for the last part). */
+  to?: string;
 }
 
 /** Travel between two consecutive places of a trip, e.g. Bangkok → Koh Chang by bus + ferry. */

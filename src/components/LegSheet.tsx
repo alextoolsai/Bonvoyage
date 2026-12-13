@@ -22,7 +22,7 @@ export function LegSheet({ route, tripId, onClose }: { route: Route; tripId: str
       tripId,
       fromPlaceId: route.from.id,
       toPlaceId: route.to.id,
-      modes: segs.map((s) => s.mode),
+      modes: [...new Set(segs.map((s) => s.mode))],
       segments: segs,
       ...(day !== route.to.from ? { date: day } : {}),
       note: note.trim(),

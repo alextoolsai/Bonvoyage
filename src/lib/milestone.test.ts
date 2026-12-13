@@ -38,5 +38,9 @@ describe('helpers', () => {
     expect(segmentSummary([])).toBeUndefined();
     expect(segmentSummary([{ mode: 'train', number: ' ICE 5 ' }])).toBe('Bahn ICE 5');
     expect(segmentSummary([{ mode: 'bus', number: 'bus 7' }])).toBe('bus 7');
+    expect(segmentSummary([
+      { mode: 'flight', number: 'QR 72', to: 'Doha' },
+      { mode: 'flight', number: 'QR 980', arriveAt: '2027-01-08T06:40' },
+    ])).toBe('Flug QR 72 · Flug QR 980 · über Doha · an 6:40');
   });
 });
