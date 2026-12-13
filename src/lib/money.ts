@@ -111,3 +111,18 @@ export function parseRate(text: string): number {
   const n = Number(cleaned);
   return n > 0 ? n : NaN;
 }
+
+/** Euro text input → cents: "1.500" / "1500,50" / "1500 €"; "" → 0; invalid → NaN. */
+export function parseEurText(text: string): number {
+  const t = text.trim().replace(/\./g, '').replace(/\s|€/g, '');
+  if (t === '') return 0;
+  if (!/^\d+(,\d{1,2})?$/.test(t)) return NaN;
+  const [i, f = ''] = t.split(',');
+  return Number(i) * 100 + Number((f + '00').slice(0, 2));
+}
+
+/** Cents → editable euro text: 350000 → "3500", 1050 → "10,50", 0 → "". */
+export function centsToEurText(cents: number | undefined): string {
+  if (!cents) return '';
+  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace('.', ',');
+}

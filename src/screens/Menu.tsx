@@ -12,6 +12,7 @@ import { daysInclusive, formatShortDate, isValidISODate } from '../lib/dates';
 import { PLACE_COLORS } from '../lib/places';
 import type { Place } from '../lib/types';
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
+import { centsToEurText, parseEurText } from '../lib/money';
 import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, type Backup } from '../db/backup';
 
 export function Menu({ data }: { data: TripData }) {
@@ -218,11 +219,14 @@ function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; o
   const [name, setName] = useState(place?.name ?? '');
   const [from, setFrom] = useState(place?.from ?? last?.to ?? trip.startDate);
   const [to, setTo] = useState(place?.to ?? trip.endDate);
+  const [budget, setBudget] = useState(centsToEurText(place?.budget));
   const [error, setError] = useState('');
 
   async function save() {
     if (!name.trim()) return setError('Bitte einen Namen eingeben.');
     if (!isValidISODate(from) || !isValidISODate(to) || to < from) return setError('Bitte gültige Daten wählen (bis ≥ von).');
+    const budgetCents = parseEurText(budget);
+    if (Number.isNaN(budgetCents)) return setError('Budget bitte als Betrag in Euro angeben.');
     await savePlace({
       id: place?.id ?? crypto.randomUUID(),
       tripId: trip.id,
@@ -230,7 +234,7 @@ function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; o
       from,
       to,
       color: place?.color ?? PLACE_COLORS[places.length % PLACE_COLORS.length]!,
-      ...(place?.budget !== undefined ? { budget: place.budget } : {}),
+      ...(budgetCents > 0 ? { budget: budgetCents } : {}),
     });
     onClose();
   }
@@ -251,6 +255,10 @@ function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; o
           <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>
+      <label className="field">
+        <span className="field__label">Budget für diesen Ort in € (optional, dein Anteil)</span>
+        <input className="input" inputMode="decimal" placeholder="z. B. 600" value={budget} onChange={(e) => setBudget(e.target.value)} />
+      </label>
       <p className="hint">Reisetage dürfen sich überschneiden: Am Reisetag zählen Ausgaben zum Ort, an dem du ankommst.</p>
       {error && <p className="error">{error}</p>}
       <button className="btn" onClick={save}>Speichern</button>

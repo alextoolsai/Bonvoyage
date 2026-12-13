@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatus, budgetTotal, placeStats } from './budget';
+import { budgetStatus, budgetTotal, placeStats, subBudgets } from './budget';
 import { splitEqual } from './split';
 import { exp, place, trip } from '../test/factory';
 
@@ -101,5 +101,23 @@ describe('placeStats', () => {
     expect(kc.days).toBe(2);
     expect(kc.spent).toBeCloseTo(1000 + 900 + 2 * 500);
     expect(kc.isCurrent).toBe(true);
+  });
+});
+
+describe('subBudgets', () => {
+  const places = [{ ...place('bkk', '2027-01-08', '2027-01-10'), budget: 10000 }, place('kc', '2027-01-10', '2027-01-17')];
+  it('counts booked day portions per place and everything per category', () => {
+    const expenses = [
+      exp({ amountMinor: 3000, date: '2027-01-08', categoryId: 'food' }),
+      exp({ amountMinor: 2000, date: '2027-01-12', categoryId: 'food' }),
+      exp({ amountMinor: 900, date: '2027-01-09', categoryId: 'ins', isPrepaid: true }),
+      exp({ amountMinor: 4000, categoryId: 'room', period: { start: '2027-01-08', days: 4, mode: 'total' } }), // 2 days bkk, 2 kc
+    ];
+    const rows = subBudgets(trip({ categoryBudgets: { food: 4000, ins: 0 } }), places, expenses, 'me');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ kind: 'place', id: 'bkk', budget: 10000 });
+    expect(rows[0]!.spent).toBeCloseTo(3000 + 2000);
+    expect(rows[1]).toMatchObject({ kind: 'category', id: 'food', budget: 4000 });
+    expect(rows[1]!.spent).toBeCloseTo(5000);
   });
 });

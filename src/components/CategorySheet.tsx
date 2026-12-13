@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Sheet } from './Sheet';
-import { deleteCategory, expensesMatchingCategory, recategorize, saveCategory } from '../db/repo';
+import { deleteCategory, expensesMatchingCategory, recategorize, saveCategory, updateTrip } from '../db/repo';
+import { db } from '../db/db';
+import { centsToEurText, parseEurText } from '../lib/money';
 import { OTHER_CATEGORY_ID } from '../lib/categories';
 import { DICTIONARY } from '../lib/dictionary';
 import type { Category, Expense, SplitDefault } from '../lib/types';
@@ -9,8 +11,10 @@ const EMOJIS = ['🏠', '🍜', '🛒', '🍹', '⛴️', '✈️', '🚆', '�
 const COLORS = ['#4F6BD8', '#EA7A3B', '#14A38B', '#E0592A', '#6D5BD0', '#D9A21B', '#7A5AF8', '#E05A8A', '#5A7BC2', '#C2414B', '#2F9BD6', '#D64F9C', '#3BAFA0', '#B9833B', '#64748B', '#0E7C66'];
 
 /** Create or edit a category; for an existing one also hide in this trip and delete/merge. */
-export function CategorySheet({ category, categories, tripId, onClose, onSaved }: {
+export function CategorySheet({ category, categories, tripId, tripBudget, onClose, onSaved }: {
   category?: Category;
+  /** Current budget of this category in this trip (EUR cents). */
+  tripBudget?: number;
   categories: Category[];
   tripId: string;
   onClose: () => void;
@@ -22,6 +26,7 @@ export function CategorySheet({ category, categories, tripId, onClose, onSaved }
   const [color, setColor] = useState(category?.color ?? COLORS[categories.length % COLORS.length]!);
   const [terms, setTerms] = useState((category?.keywords ?? []).join(', '));
   const [split, setSplit] = useState<SplitDefault | ''>(category?.defaultSplit ?? '');
+  const [budget, setBudget] = useState(centsToEurText(tripBudget));
   const [hidden, setHidden] = useState(category?.hiddenInTripIds.includes(tripId) ?? false);
   const [error, setError] = useState('');
   const [phase, setPhase] = useState<'edit' | 'resort' | 'delete'>('edit');
@@ -34,6 +39,8 @@ export function CategorySheet({ category, categories, tripId, onClose, onSaved }
     if (!name.trim()) return setError('Bitte einen Namen eingeben.');
     if (!emoji.trim()) return setError('Bitte ein Emoji wählen.');
     if (categories.some((c) => c.id !== category?.id && c.name.toLowerCase() === name.trim().toLowerCase())) return setError('Diese Kategorie gibt es schon.');
+    const budgetCents = parseEurText(budget);
+    if (Number.isNaN(budgetCents)) return setError('Budget bitte als Betrag in Euro angeben.');
     const hiddenIds = new Set(category?.hiddenInTripIds ?? []);
     if (hidden) hiddenIds.add(tripId);
     else hiddenIds.delete(tripId);
@@ -48,6 +55,13 @@ export function CategorySheet({ category, categories, tripId, onClose, onSaved }
       ...(split ? { defaultSplit: split } : {}),
     };
     await saveCategory(c);
+    const trip = await db.trips.get(tripId);
+    if (trip && (trip.categoryBudgets?.[c.id] ?? 0) !== budgetCents) {
+      const next = { ...(trip.categoryBudgets ?? {}) };
+      if (budgetCents > 0) next[c.id] = budgetCents;
+      else delete next[c.id];
+      await updateTrip(tripId, { categoryBudgets: next });
+    }
     const found = await expensesMatchingCategory(c, tripId);
     if (found.length > 0) {
       setSaved(c);
@@ -110,6 +124,10 @@ export function CategorySheet({ category, categories, tripId, onClose, onSaved }
         <span className="field__label">Eigene Begriffe (mit Komma getrennt)</span>
         <input className="input" placeholder="z. B. starbucks, latte" value={terms} onChange={(e) => setTerms(e.target.value)} />
         {builtIn > 0 && <span className="hint" style={{ display: 'block', margin: '6px 4px 0' }}>Dazu kommen {builtIn} eingebaute Begriffe.</span>}
+      </label>
+      <label className="field">
+        <span className="field__label">Budget in dieser Reise in € (optional, dein Anteil)</span>
+        <input className="input" inputMode="decimal" placeholder="z. B. 300" value={budget} onChange={(e) => setBudget(e.target.value)} />
       </label>
       <div className="field">
         <span className="field__label">Standard-Aufteilung</span>

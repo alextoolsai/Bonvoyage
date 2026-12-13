@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyKey, formatEur, formatInput, formatMinor, formatRate, inputToMinor, minorToInput, parseRate, toEurCents } from './money';
+import { centsToEurText, parseEurText } from './money';
 
 const type = (keys: string[], currency = 'THB') => keys.reduce((s, k) => applyKey(s, k, currency), '');
 
@@ -74,5 +75,22 @@ describe('display formats', () => {
     expect(parseRate(' 36.745 ')).toBe(36.745);
     expect(parseRate('0')).toBeNaN();
     expect(parseRate('abc')).toBeNaN();
+  });
+});
+
+describe('euro text input', () => {
+  it('parses German euro input', () => {
+    expect(parseEurText('3500')).toBe(350000);
+    expect(parseEurText('1.500')).toBe(150000);
+    expect(parseEurText('10,5')).toBe(1050);
+    expect(parseEurText(' 99 € ')).toBe(9900);
+    expect(parseEurText('')).toBe(0);
+    expect(parseEurText('abc')).toBeNaN();
+    expect(parseEurText('1,234')).toBeNaN();
+  });
+  it('formats cents back', () => {
+    expect(centsToEurText(350000)).toBe('3500');
+    expect(centsToEurText(1050)).toBe('10,50');
+    expect(centsToEurText(0)).toBe('');
   });
 });

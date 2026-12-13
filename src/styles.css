@@ -477,3 +477,11 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .kpi__value { font-size: 18px; font-weight: 700; }
 .kpi__sub { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filter-note { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--accent-strong); border-radius: 12px; padding: 10px 14px; margin: 10px 0 4px; font-weight: 600; font-size: 15px; }
+.sub-budget { display: block; width: 100%; text-align: left; padding: 6px 0 8px; }
+.sub-budget__head { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; margin-bottom: 6px; }
+.sub-budget__head span:last-child { font-weight: 600; white-space: nowrap; }
+.sub-budget__track { display: block; height: 8px; border-radius: 99px; background: var(--seg-bg); overflow: hidden; }
+.sub-budget__track span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.sub-budget__track .sub-budget__fill--warn { background: #dda73a; }
+.sub-budget__track .sub-budget__fill--over { background: #e07a3b; }
+.notice--link { text-decoration: none; }

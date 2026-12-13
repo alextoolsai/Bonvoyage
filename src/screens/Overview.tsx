@@ -9,7 +9,8 @@ import type { TripData } from '../data/useTripData';
 import { daysInclusive, diffDays, formatShortDate, todayISO } from '../lib/dates';
 import { formatEurWhole } from '../lib/money';
 import { placeForDate } from '../lib/places';
-import { budgetStatus, placeStats, type Scope } from '../lib/budget';
+import { budgetStatus, placeStats, subBudgets, type Scope } from '../lib/budget';
+import { shortCategoryName } from '../lib/derive';
 import { listDates } from '../lib/periods';
 
 const SCOPE_KEY = 'bv-scope';
@@ -46,6 +47,9 @@ export function Overview({ data }: { data: TripData }) {
   const hasBudget = s.budget > 0;
   const showAvailable = hasBudget && s.availableToday !== undefined && s.dailyTarget !== undefined;
   const spentTotal = s.prepaid + s.soFar;
+  const overSubs = subBudgets(trip, places, expenses, me.id)
+    .filter((x) => x.spent > x.budget)
+    .map((x) => (x.kind === 'place' ? places.find((p) => p.id === x.id)?.name : shortCategoryName(data.categoryById.get(x.id))) ?? '');
 
   return (
     <div className="page">
@@ -111,6 +115,16 @@ export function Overview({ data }: { data: TripData }) {
               : `Noch ${formatEurWhole(s.budget - s.forecast)} Luft bis ${formatEurWhole(s.budget)} – etwas sparsamer bleiben.`}
           </div>
         </div>
+      )}
+
+      {overSubs.length > 0 && (
+        <Link to="/analyse" className="notice notice--yellow notice--link">
+          <Icon name="warning" />
+          <div>
+            <strong>Teilbudget überschritten: {overSubs.join(', ')}</strong>
+            Details in der Analyse.
+          </div>
+        </Link>
       )}
 
       {hasBudget ? (

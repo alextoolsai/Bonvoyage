@@ -147,3 +147,38 @@ export function placeStats(place: Place, places: Place[], expenses: Expense[], t
   };
 }
 
+
+export interface SubBudget {
+  kind: 'place' | 'category';
+  id: string;
+  budget: number;
+  /** Already committed EUR cents (my share): booked day portions incl. future days, for categories also prepaid. */
+  spent: number;
+}
+
+/**
+ * Optional budgets per place (Place.budget) and per category (Trip.categoryBudgets), always "my share".
+ * Places count on-site day portions with their place shares; categories count everything incl. prepaid.
+ */
+export function subBudgets(trip: Pick<Trip, 'cardFeePct' | 'categoryBudgets'>, places: Place[], expenses: Expense[], meId: string): SubBudget[] {
+  const rows: SubBudget[] = [];
+  for (const place of places) {
+    if (!place.budget || place.budget <= 0) continue;
+    let spent = 0;
+    for (const e of expenses) {
+      if (e.isPrepaid) continue;
+      const eur = scopedEur(e, trip, meId, 'me');
+      for (const p of dayPortions(e)) {
+        const share = portionPlaceShares(e, p.date, places).find((s) => s.placeId === place.id);
+        if (share) spent += eur * p.fraction * (share.pct / 100);
+      }
+    }
+    rows.push({ kind: 'place', id: place.id, budget: place.budget, spent });
+  }
+  for (const [categoryId, budget] of Object.entries(trip.categoryBudgets ?? {})) {
+    if (!budget || budget <= 0) continue;
+    const spent = expenses.filter((e) => e.categoryId === categoryId).reduce((a, e) => a + scopedEur(e, trip, meId, 'me'), 0);
+    rows.push({ kind: 'category', id: categoryId, budget, spent });
+  }
+  return rows;
+}

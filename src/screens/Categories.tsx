@@ -44,6 +44,7 @@ export function Categories({ data }: { data: TripData }) {
           category={edit === 'new' ? undefined : edit}
           categories={all}
           tripId={data.trip.id}
+          tripBudget={edit === 'new' ? undefined : data.trip.categoryBudgets?.[edit.id]}
           onClose={() => setEdit(null)}
         />
       )}

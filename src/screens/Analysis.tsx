@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { TripData } from '../data/useTripData';
+import { subBudgets } from '../lib/budget';
 import { analyze, comparePlaces, DEFAULT_FILTER, type AnalysisFilter, type Analysis as AnalysisResult } from '../lib/analysis';
 import { shortCategoryName } from '../lib/derive';
 import { formatShortDate, todayISO } from '../lib/dates';
@@ -33,6 +34,7 @@ export function Analysis({ data }: { data: TripData }) {
     const i = a.slices.findIndex((s) => s.categoryId === id);
     return RING_COLORS[i] ?? REST_COLOR;
   };
+  const subs = subBudgets(trip, places, expenses, me.id);
   const sameMonth = a && a.from.slice(0, 7) === a.to.slice(0, 7);
   const rangeLabel = a ? (a.from === a.to ? formatShortDate(a.from) : sameMonth ? `${Number(a.from.slice(8))}.–${formatShortDate(a.to)}` : `${formatShortDate(a.from)} – ${formatShortDate(a.to)}`) : '';
 
@@ -138,6 +140,8 @@ export function Analysis({ data }: { data: TripData }) {
             </section>
           )}
 
+          {subs.length > 0 && <SubBudgets subs={subs} data={data} />}
+
           <div className="kpis">
             {a.maxDay && a.maxDay.eur > 0 && <Kpi label="Teuerster Tag" value={`${formatShortDate(a.maxDay.date)} · ${formatEurWhole(a.maxDay.eur)}`} />}
             {a.cashShare !== undefined && <Kpi label="Bar bezahlt" value={`${Math.round(a.cashShare * 100)} %`} />}
@@ -155,6 +159,35 @@ export function Analysis({ data }: { data: TripData }) {
         </>
       )}
     </div>
+  );
+}
+
+function SubBudgets({ subs, data }: { subs: ReturnType<typeof subBudgets>; data: TripData }) {
+  const navigate = useNavigate();
+  return (
+    <section className="card chart-card">
+      <div className="chart-card__head">
+        <span className="chart-card__title">Teilbudgets</span>
+        <span className="muted small">dein Anteil, inkl. gebuchter Tage</span>
+      </div>
+      {subs.map((s) => {
+        const name = s.kind === 'place'
+          ? data.places.find((p) => p.id === s.id)?.name ?? 'Ort'
+          : `${data.categoryById.get(s.id)?.emoji ?? ''} ${shortCategoryName(data.categoryById.get(s.id))}`;
+        const pct = s.spent / s.budget;
+        return (
+          <button key={`${s.kind}:${s.id}`} className="sub-budget" onClick={() => navigate(s.kind === 'place' ? `/tage?ort=${s.id}` : `/tage?kat=${s.id}`)}>
+            <span className="sub-budget__head">
+              <span>{name}</span>
+              <span className={pct >= 1 ? 'neg' : ''}>{formatEurWhole(s.spent)} von {formatEurWhole(s.budget)}</span>
+            </span>
+            <span className="sub-budget__track">
+              <span className={pct >= 1 ? 'sub-budget__fill--over' : pct >= 0.9 ? 'sub-budget__fill--warn' : ''} style={{ width: `${Math.min(100, pct * 100)}%` }} />
+            </span>
+          </button>
+        );
+      })}
+    </section>
   );
 }
 
