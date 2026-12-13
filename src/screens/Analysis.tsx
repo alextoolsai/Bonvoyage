@@ -45,7 +45,7 @@ export function Analysis({ data }: { data: TripData }) {
     <div className="page">
       <header className="page-head">
         <div>
-          <p className="eyebrow">{rangeLabel} · {withPrepaid ? 'inkl. Vorab' : 'nur vor Ort'}</p>
+          <p className="eyebrow">{rangeLabel} · {withPrepaid ? 'inkl. Vorab & Gebuchtem' : 'nur vor Ort'}</p>
           <h1 className="title">Analyse</h1>
         </div>
       </header>
@@ -79,8 +79,8 @@ export function Analysis({ data }: { data: TripData }) {
         </label>
         {filter.period.kind === 'all' && (
           <div className="list-item">
-            <span className="list-item__main">Vorab-Kosten</span>
-            <span className="seg" role="group" aria-label="Vorab-Kosten">
+            <span className="list-item__main">Vorab & Gebuchtes</span>
+            <span className="seg" role="group" aria-label="Vorab und Gebuchtes">
               <button aria-pressed={filter.prepaid} onClick={() => set({ prepaid: true })}>Mit</button>
               <button aria-pressed={!filter.prepaid} onClick={() => set({ prepaid: false })}>Ohne</button>
             </span>
@@ -111,7 +111,7 @@ export function Analysis({ data }: { data: TripData }) {
       {!a || a.total === 0 ? (
         <div className="card empty" style={{ marginTop: 14 }}>
           <span className="empty__emoji">📊</span>
-          {!a ? 'Die Auswertung startet mit dem ersten Reisetag. Vorab-Kosten siehst du mit „Vorab-Kosten: Mit“.' : 'Für diese Auswahl gibt es noch keine Ausgaben.'}
+          {!a ? 'Die Auswertung startet mit dem ersten Reisetag. Schon bezahlte und gebuchte Kosten siehst du mit „Vorab & Gebuchtes: Mit“.' : 'Für diese Auswahl gibt es noch keine Ausgaben.'}
         </div>
       ) : (
         <>
@@ -136,7 +136,7 @@ export function Analysis({ data }: { data: TripData }) {
 
           <section className="card chart-card">
             <div className="chart-card__head">
-              <span className="chart-card__title">Pro Tag{withPrepaid ? ' · ohne Vorab' : ''}</span>
+              <span className="chart-card__title">Pro Tag{withPrepaid ? ' · bisher vor Ort' : ''}</span>
               {a.targetPerDay !== undefined && a.bars.length > 0 && <span className="muted small">Linie = Tagesziel {formatEurWhole(a.targetPerDay)}</span>}
             </div>
             {a.bars.length > 0 ? <DayBars a={a} /> : <p className="muted small" style={{ margin: 0 }}>Startet mit dem ersten Reisetag ({formatShortDate(trip.startDate)}).</p>}
@@ -178,7 +178,8 @@ export function Analysis({ data }: { data: TripData }) {
               />
             )}
             {a.avgPerDay !== undefined && <Kpi label="Ø pro Tag vor Ort" value={formatEurWhole(a.avgPerDay)} sub={`${a.days} ${a.days === 1 ? 'Tag' : 'Tage'}`} />}
-            {a.prepaid > 0 && <Kpi label="Vorab bezahlt" value={formatEurWhole(a.prepaid)} sub="Flug, Unterkunft & Co." />}
+            {a.prepaid > 0 && <Kpi label="Vorab bezahlt" value={formatEurWhole(a.prepaid)} sub="vor der Reise" />}
+            {a.booked > 0 && <Kpi label="Schon gebucht" value={formatEurWhole(a.booked)} sub="für kommende Tage" />}
             {a.cardFees >= 0.5 && <Kpi label="Kartenaufschlag" value={formatEur(a.cardFees)} />}
           </div>
         </>

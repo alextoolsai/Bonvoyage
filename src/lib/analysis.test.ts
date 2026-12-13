@@ -81,17 +81,19 @@ describe('comparePlaces', () => {
 });
 
 describe('analyze with prepaid costs', () => {
-  it('adds prepaid in full to total and categories, but not to days', () => {
+  it('adds prepaid and already booked days to total and categories, but not to days', () => {
     const a = analyze(t, places, expenses, 'me', today, WITH_PREPAID)!;
     expect(a.prepaid).toBeCloseTo(20000);
-    expect(a.total).toBeCloseTo(33000);
+    expect(a.booked).toBeCloseTo(4000); // room nights 12.–15. Jan
+    expect(a.total).toBeCloseTo(37000);
     expect(a.avgPerDay).toBeCloseTo(3250);
     expect(a.byCategory.get('flight')).toBeCloseTo(20000);
     expect(a.bars.reduce((s, b) => s + b.eur, 0)).toBeCloseTo(13000);
   });
-  it('shows prepaid costs before the trip starts', () => {
+  it('shows prepaid and booked costs before the trip starts', () => {
     const a = analyze(t, places, expenses, 'me', '2026-12-20', WITH_PREPAID)!;
-    expect(a.total).toBeCloseTo(20000);
+    expect(a.prepaid).toBeCloseTo(20000);
+    expect(a.total).toBeCloseTo(37000);
     expect(a.days).toBe(0);
     expect(a.bars).toEqual([]);
     expect(a.avgPerDay).toBeUndefined();
@@ -100,5 +102,10 @@ describe('analyze with prepaid costs', () => {
   it('ignores prepaid for a single place', () => {
     const kc = analyze(t, places, expenses, 'me', today, { ...WITH_PREPAID, period: { kind: 'place', placeId: 'kc' } })!;
     expect(kc.prepaid).toBe(0);
+  });
+  it('counts receipts dated before the trip like prepaid, even without the flag', () => {
+    const a = analyze(t, places, [exp({ amountMinor: 5000, date: '2026-12-15', categoryId: 'gear' })], 'me', '2026-12-20', WITH_PREPAID)!;
+    expect(a.prepaid).toBeCloseTo(5000);
+    expect(a.byCategory.get('gear')).toBeCloseTo(5000);
   });
 });

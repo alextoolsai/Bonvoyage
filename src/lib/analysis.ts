@@ -38,8 +38,10 @@ export interface Analysis {
   days: number;
   /** On site + prepaid (if included). */
   total: number;
-  /** Prepaid part of `total`. */
+  /** Prepaid part of `total` (incl. receipts dated before the trip). */
   prepaid: number;
+  /** Already booked days after today (e.g. hotel nights), part of `total`. */
+  booked: number;
   /** On site only, per day of the range. */
   avgPerDay?: number;
   /** Largest categories first; at most `maxSlices`, the rest summed up as 'rest'. */
@@ -95,7 +97,7 @@ export function analyze(
     : rangeDays;
   const perDay = new Map<ISODate, number>();
   const byCategory = new Map<string, number>();
-  let total = 0, cash = 0, cardFees = 0, prepaid = 0;
+  let total = 0, cash = 0, cardFees = 0, prepaid = 0, booked = 0;
   let biggest: Analysis['biggest'];
 
   let prepaidAll = 0;
@@ -112,8 +114,16 @@ export function analyze(
     if (e.isPrepaid) {
       counted = eur;
       prepaid += eur;
-    } else if (from && to) for (const p of dayPortions(e)) {
-      if (p.date < from || p.date > to) continue;
+    } else for (const p of dayPortions(e)) {
+      if (withPrepaid && (p.date < trip.startDate || (to === undefined || p.date > to))) {
+        // Before the trip: counts like prepaid. After today: already booked. Neither goes into the day bars.
+        const v = eur * p.fraction;
+        if (p.date < trip.startDate) prepaid += v;
+        else booked += v;
+        counted += v;
+        continue;
+      }
+      if (!from || !to || p.date < from || p.date > to) continue;
       let weight = p.fraction;
       if (filter.period.kind === 'place') {
         const pid = filter.period.placeId;
@@ -146,7 +156,7 @@ export function analyze(
   const maxDay = bars.reduce<DayBar | undefined>((m, b) => (b.eur > (m?.eur ?? 0) ? b : m), undefined);
 
   return {
-    from, to, days, total, prepaid, avgPerDay: days > 0 ? (total - prepaid) / days : undefined, slices, byCategory, bars,
+    from, to, days, total, prepaid, booked, avgPerDay: days > 0 ? (total - prepaid - booked) / days : undefined, slices, byCategory, bars,
     targetPerDay: budget > 0 ? (budget - prepaidAll) / tripDays : undefined,
     maxDay, cashShare: total > 0 ? cash / total : undefined, biggest, cardFees,
   };

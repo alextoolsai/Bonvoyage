@@ -62,7 +62,7 @@ Sprache der App: Deutsch. Sprache im Code (Bezeichner, Kommentare): Englisch.
 
 - Budget je Reise: als Gesamtbetrag oder als Tagesbudget × Reisetage, jederzeit änderbar. Optional Budget je Ort und je Kategorie.
 - Vorab-Kosten (Flug, Impfung, Versicherung) zählen zum Gesamtbudget, nicht zum Tagesdurchschnitt vor Ort. Neue Belege mit Datum vor Reisebeginn sind automatisch „Vorab“ (abschaltbar).
-- Analyse zeigt Vorab-Kosten standardmäßig mit (Ring, Summe, Kennzahlen), auch schon vor Reisebeginn; Tagesbalken und Ø pro Tag bleiben ohne Vorab. Umschalter „Vorab-Kosten: Mit | Ohne“, nur bei „Ganze Reise“.
+- Analyse zeigt Vorab-Kosten standardmäßig mit (Ring, Summe, Kennzahlen), auch schon vor Reisebeginn; Tagesbalken und Ø pro Tag bleiben ohne Vorab. Auch Belege vor Reisebeginn ohne Vorab-Haken und bereits gebuchte künftige Tage (z. B. Hotelnächte) zählen dort mit. Umschalter „Vorab & Gebuchtes: Mit | Ohne“, nur bei „Ganze Reise“.
 - Bisher = Summe meiner Tagesanteile bis einschließlich heute, ohne Vorab.
 - Fix künftig = bereits erfasste Tagesanteile nach heute.
 - Variabel pro Tag = Bisher ohne Zeitraum-Posten ÷ vergangene Tage.

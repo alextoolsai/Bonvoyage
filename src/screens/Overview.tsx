@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LegSheet, ModeIcons } from '../components/LegSheet';
 import { interleave, type Route } from '../lib/legs';
@@ -51,7 +51,14 @@ export function Overview({ data }: { data: TripData }) {
     if (milestone.text === 'Rückreise') return trip.inbound?.[0]?.mode;
     return data.routes.find((r) => milestone.text.endsWith(`nach ${r.to.name}`))?.leg?.modes[0];
   })();
-  const shownPlaces = placeWindow(places, today);
+  // All places scroll sideways; the list starts at the previous/current place.
+  const placesRef = useRef<HTMLDivElement>(null);
+  const firstShownId = placeWindow(places, today)[0]?.id;
+  useEffect(() => {
+    const box = placesRef.current;
+    const el = box?.querySelector<HTMLElement>(`[data-place="${firstShownId}"]`);
+    if (box && el) box.scrollLeft = el.offsetLeft - box.offsetLeft - 18;
+  }, [firstShownId]);
   const group = data.participants.length > 1;
   const effScope: Scope = group ? scope : 'me';
   const s = budgetStatus(trip, expenses, me.id, today, effScope);
@@ -228,10 +235,9 @@ export function Overview({ data }: { data: TripData }) {
                 {places.length} {places.length === 1 ? 'Ort' : 'Orte'} · {data.routes.length} {data.routes.length === 1 ? 'Strecke' : 'Strecken'}
               </span>
             </span>
-            {shownPlaces.length < places.length && <Link to="/menue" className="link" style={{ fontSize: 16 }}>Alle</Link>}
           </h2>
-          <div className="places">
-            {interleave(shownPlaces, legs).map((item) => {
+          <div className="places" ref={placesRef}>
+            {interleave(places, legs).map((item) => {
               if (item.kind === 'route') {
                 const r = item.route;
                 const modes = r.leg?.modes ?? [];
@@ -253,7 +259,7 @@ export function Overview({ data }: { data: TripData }) {
               const isNow = st.isCurrent;
               const started = !st.isFuture;
               return (
-                <button key={p.id} className={`place${isNow ? ' place--now' : ''}`} onClick={() => navigate(`/tage?ort=${p.id}`)}>
+                <button key={p.id} data-place={p.id} className={`place${isNow ? ' place--now' : ''}`} onClick={() => navigate(`/tage?ort=${p.id}`)}>
                   <div className="place__name">{p.name}</div>
                   <div className="place__val">{st.perDay !== undefined ? formatEurWhole(st.perDay) : '–'}</div>
                   <div className="place__sub">

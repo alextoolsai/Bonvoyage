@@ -84,10 +84,9 @@ export function Tutorial() {
         <h2 id="tour-title">{s.title}</h2>
         <p>{s.text}</p>
         <div className="tour__actions">
-          {!last && <button className="link link--muted" onClick={finish}>Überspringen</button>}
-          <span />
-          {step > 0 && <button className="btn btn--light btn--small" onClick={() => setStep(step - 1)}>Zurück</button>}
-          <button className="btn btn--small" onClick={() => (last ? finish() : setStep(step + 1))}>{last ? 'Los geht’s' : 'Weiter'}</button>
+          {!last ? <button className="tour__btn tour__btn--ghost" onClick={finish}>Überspringen</button> : <span />}
+          {step > 0 ? <button className="tour__btn tour__btn--light" onClick={() => setStep(step - 1)}>Zurück</button> : <span />}
+          <button className="tour__btn" onClick={() => (last ? finish() : setStep(step + 1))}>{last ? 'Los geht’s' : 'Weiter'}</button>
         </div>
       </div>
     </div>
