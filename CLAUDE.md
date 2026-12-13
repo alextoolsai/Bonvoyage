@@ -85,6 +85,13 @@ Sprache der App: Deutsch. Sprache im Code (Bezeichner, Kommentare): Englisch.
 
 Automatenabhebung ist eine Umbuchung Karte → Bargeld, keine Ausgabe. Nur die Automatengebühr wird als Ausgabe gebucht.
 
+### Reisekarte (Entscheidung 13.12.2026)
+
+- Eigene Atlas-Karte als SVG, kein Kartendienst und kein Netzaufruf: Ländergrenzen aus Natural Earth 1:50m (`world-atlas`, ISC, Daten gemeinfrei), Städte aus GeoNames cities15000 (CC BY 4.0, aufbereitet mit `scripts/build-cities.py` nach `src/data/cities.txt`). Beides lädt erst bei Bedarf, Quellenhinweis auf der Karte.
+- Ort-Position (`Place.lat/lon`): Vorschlag aus dem Offline-Verzeichnis oder Punkt auf der Karte antippen; exakte Namenstreffer werden automatisch gesetzt.
+- Zuhause (nur Stadt, Einstellung `homePlace`) als Start/Ende von Hin- und Rückreise.
+- Einstieg über 🌍 im Reiter „Tage“. Orte = nummerierte Pins (aktuell pulsierend, künftige umrandet), Strecken = Linien (Flug gestrichelter Bogen), Tipp öffnet Details.
+
 ## Datenmodell
 
 | Objekt | Felder |

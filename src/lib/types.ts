@@ -40,6 +40,16 @@ export interface Place {
   to: ISODate;
   budget?: number;
   color: string;
+  /** Position for the map (WGS84), set from the city list or by tapping the map. */
+  lat?: number;
+  lon?: number;
+}
+
+/** Home town as start/end of the journey on the map (city only, stays on the device). */
+export interface HomePlace {
+  name: string;
+  lat: number;
+  lon: number;
 }
 
 export type TransportMode = 'flight' | 'train' | 'bus' | 'car' | 'ferry' | 'scooter';

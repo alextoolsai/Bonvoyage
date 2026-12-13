@@ -18,6 +18,7 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 
 export const SETTING_ACTIVE_TRIP = 'activeTripId';
 export const SETTING_ANIMATION = 'saveAnimation';
+export const SETTING_HOME = 'homePlace';
 
 // ---------- persons ----------
 

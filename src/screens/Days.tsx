@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { LegSheet, ModeIcons } from '../components/LegSheet';
 import { TransportIcon } from '../components/TransportIcon';
@@ -15,6 +15,7 @@ import type { Expense } from '../lib/types';
 
 export function Days({ data }: { data: TripData }) {
   const { trip, places, legs, routes, expenses, me } = data;
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [editRoute, setEditRoute] = useState<Route | null>(null);
   const placeFilter = params.get('ort');
@@ -56,6 +57,9 @@ export function Days({ data }: { data: TripData }) {
           <p className="eyebrow">{trip.name} · {allDays} {allDays === 1 ? 'Tag' : 'Tage'} erfasst</p>
           <h1 className="title">Tage</h1>
         </div>
+        <button className="round-btn globe-btn" aria-label="Reisekarte" onClick={() => navigate('/karte')}>
+          <span aria-hidden="true">🌍</span>
+        </button>
       </header>
 
       {places.length > 0 && (

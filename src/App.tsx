@@ -9,6 +9,7 @@ import { Analysis } from './screens/Analysis';
 import { Categories } from './screens/Categories';
 import { Settings } from './screens/Settings';
 import { Budgets } from './screens/Budgets';
+import { TripMapPage } from './screens/TripMapPage';
 import { Tutorial } from './components/Tutorial';
 import { QuickEntry } from './screens/QuickEntry';
 import { Trash } from './screens/Trash';
@@ -43,6 +44,7 @@ function Shell() {
         <Route path="/kategorien" element={<Categories data={data} />} />
         <Route path="/einstellungen" element={<Settings data={data} />} />
         <Route path="/budgets" element={<Budgets data={data} />} />
+        <Route path="/karte" element={<TripMapPage data={data} />} />
         <Route path="*" element={<Overview data={data} />} />
       </Routes>
       {TAB_PATHS.includes(pathname) && <TabBar />}

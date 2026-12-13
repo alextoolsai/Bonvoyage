@@ -11,6 +11,8 @@ import { PLACE_COLORS } from '../lib/places';
 import type { Place } from '../lib/types';
 import { centsToEurText, parseEurText } from '../lib/money';
 import { segmentSummary, timeOf } from '../lib/milestone';
+import { LocationField } from '../components/LocationField';
+import { exactCity, loadCities, type LatLon } from '../lib/geo';
 import type { LegSegment } from '../lib/types';
 
 export function Menu({ data }: { data: TripData }) {
@@ -103,13 +105,14 @@ export function Menu({ data }: { data: TripData }) {
   );
 }
 
-function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; onClose: () => void }) {
+export function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; onClose: () => void }) {
   const { trip, places } = data;
   const last = places[places.length - 1];
   const [name, setName] = useState(place?.name ?? '');
   const [from, setFrom] = useState(place?.from ?? last?.to ?? trip.startDate);
   const [to, setTo] = useState(place?.to ?? trip.endDate);
   const [budget, setBudget] = useState(centsToEurText(place?.budget));
+  const [at, setAt] = useState<LatLon | undefined>(place?.lat !== undefined && place.lon !== undefined ? { lat: place.lat, lon: place.lon } : undefined);
   const [error, setError] = useState('');
 
   async function save() {
@@ -125,6 +128,7 @@ function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; o
       to,
       color: place?.color ?? PLACE_COLORS[places.length % PLACE_COLORS.length]!,
       ...(budgetCents > 0 ? { budget: budgetCents } : {}),
+      ...(at ? { lat: at.lat, lon: at.lon } : place?.lat === undefined ? await autoPosition(name.trim()) : {}),
     });
     onClose();
   }
@@ -145,6 +149,15 @@ function PlaceSheet({ place, data, onClose }: { place?: Place; data: TripData; o
           <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>
+      <LocationField
+        seed={name}
+        value={at}
+        onChange={setAt}
+        context={[...places].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to)).flatMap((p, i) =>
+          p.id !== place?.id && p.lat !== undefined && p.lon !== undefined
+            ? [{ id: p.id, at: { lat: p.lat, lon: p.lon }, color: p.color, badge: String(i + 1), label: p.name, state: 'past' as const, size: 20 }]
+            : [])}
+      />
       <label className="field">
         <span className="field__label">Budget für diesen Ort in € (optional, dein Anteil)</span>
         <input className="input" inputMode="decimal" placeholder="z. B. 600" value={budget} onChange={(e) => setBudget(e.target.value)} />
@@ -185,4 +198,10 @@ function JourneyRow({ label, segments, onClick }: { label: string; segments?: Le
       )}
     </button>
   );
+}
+
+/** Without a chosen position: use the city list if the name matches a city exactly. */
+async function autoPosition(name: string): Promise<{ lat?: number; lon?: number }> {
+  const hit = exactCity(await loadCities(), name);
+  return hit ? { lat: hit.lat, lon: hit.lon } : {};
 }

@@ -11,11 +11,16 @@ import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, shar
 import { csvFileName, expensesToCsv } from '../lib/csv';
 import { todayISO } from '../lib/dates';
 import { restartTutorial } from '../components/Tutorial';
+import { HomeSheet } from '../components/HomeSheet';
+import { SETTING_HOME } from '../db/repo';
+import type { HomePlace } from '../lib/types';
 
 /** App-wide settings (gear icon): appearance, categories, backup, help. */
 export function Settings({ data }: { data: TripData }) {
   const navigate = useNavigate();
   const { trip, places } = data;
+  const home = useLiveQuery(() => db.settings.get(SETTING_HOME), [])?.value as HomePlace | null | undefined;
+  const [editHome, setEditHome] = useState(false);
   const trashCount = useLiveQuery(() => db.expenses.where('deletedAt').above(0).count(), []) ?? 0;
   const [animation, setAnimation] = useState(true);
   const [theme, setTheme] = useState<ThemePref>(getThemePref);
@@ -71,6 +76,11 @@ export function Settings({ data }: { data: TripData }) {
 
       <h2 className="section-title">Allgemein</h2>
       <div className="card card--list">
+        <button className="list-item" onClick={() => setEditHome(true)}>
+          <span className="list-item__main">Zuhause</span>
+          <span className="list-item__value">{home?.name ?? 'nicht festgelegt'}</span>
+          <Icon name="chevron" className="chev" />
+        </button>
         <button className="list-item" onClick={() => navigate('/kategorien')}>
           <span className="list-item__main">Kategorien</span>
           <Icon name="chevron" className="chev" />
@@ -166,6 +176,7 @@ export function Settings({ data }: { data: TripData }) {
         </Sheet>
       )}
 
+      {editHome && <HomeSheet home={home ?? undefined} onClose={() => setEditHome(false)} />}
       <h2 className="section-title">Hilfe</h2>
       <div className="card card--list">
         <button className="list-item" onClick={() => { restartTutorial(); navigate('/'); }}>
