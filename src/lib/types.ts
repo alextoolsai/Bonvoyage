@@ -119,7 +119,10 @@ export interface Settlement {
   currency: string;
   date: ISODate;
   note: string;
+  /** Units of `currency` per 1 EUR at the time of the settlement (1 for EUR). */
+  rate?: number;
   expenseId?: string;
+  createdAt?: number;
 }
 
 export interface Category {

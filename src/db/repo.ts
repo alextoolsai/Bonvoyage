@@ -2,7 +2,8 @@ import { db } from './db';
 import { todayISO } from '../lib/dates';
 import { fetchEcbRate, isRateFinal, rateQueryDate } from '../lib/rates';
 import { normalizeTerm } from '../lib/categories';
-import type { Expense, ISODate, Leg, Person, Place, Trip, BudgetMode } from '../lib/types';
+import type { Expense, ISODate, Leg, Person, Place, Settlement, Trip, BudgetMode } from '../lib/types';
+import { settlementForItem, type OpenItem } from '../lib/balances';
 
 // ---------- settings ----------
 
@@ -244,4 +245,37 @@ export async function prefetchRates(currencies: string[]): Promise<void> {
   for (const c of currencies) {
     if (c !== 'EUR') await lookupRate(c, today).catch(() => undefined);
   }
+}
+
+// ---------- settlements ----------
+
+/** Ticks an open item: books a settlement over exactly its amount and marks the share as settled. */
+export async function settleItem(item: OpenItem, date: ISODate): Promise<void> {
+  await db.transaction('rw', db.expenses, db.settlements, async () => {
+    const e = await db.expenses.get(item.expense.id);
+    if (!e) return;
+    await db.settlements.add(settlementForItem(item, date));
+    e.split.shares = e.split.shares.map((s) => (s.personId === item.debtorId ? { ...s, settled: true } : s));
+    await db.expenses.put({ ...e, updatedAt: Date.now() });
+  });
+}
+
+/** Removes the tick again, including the settlement it created. */
+export async function unsettleItem(item: OpenItem): Promise<void> {
+  await db.transaction('rw', db.expenses, db.settlements, async () => {
+    await db.settlements.where('tripId').equals(item.expense.tripId)
+      .filter((s) => s.expenseId === item.expense.id && s.fromPersonId === item.debtorId).delete();
+    const e = await db.expenses.get(item.expense.id);
+    if (!e) return;
+    e.split.shares = e.split.shares.map((s) => (s.personId === item.debtorId ? { ...s, settled: false } : s));
+    await db.expenses.put({ ...e, updatedAt: Date.now() });
+  });
+}
+
+export async function addSettlement(s: Settlement): Promise<void> {
+  await db.settlements.add(s);
+}
+
+export async function deleteSettlement(id: string): Promise<void> {
+  await db.settlements.delete(id);
 }

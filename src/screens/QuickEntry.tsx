@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { Keypad } from '../components/Keypad';
 import { Sheet } from '../components/Sheet';
 import { SaveAnimation } from '../components/SaveAnimation';
+import { SplitSheet } from '../components/SplitSheet';
 import { ACCOMMODATION_CATEGORY_ID, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
 import { unitLabel } from '../lib/periods';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
@@ -15,11 +16,11 @@ import { applyKey, currencyDecimals, formatEur, formatInput, formatMinor, format
 import { placeForDate } from '../lib/places';
 import { assignmentFields, assignmentOf, type Assignment } from '../lib/assignment';
 import { ModeIcons } from '../components/LegSheet';
-import { isEqualSplitOf, splitEqual, splitOnlyMe } from '../lib/split';
+import { isEqualSplitOf, myShareMinor, splitEqual, splitOnlyMe } from '../lib/split';
 import type { BudgetMode, CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
-type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | null;
+type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | 'split' | null;
 
 interface RateState {
   rate: number;
@@ -58,6 +59,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const [payerId, setPayerId] = useState(existing?.payerId ?? me.id);
   const [splitChoice, setSplitChoice] = useState<SplitChoice>(() => (existing ? choiceOf(existing.split) : 'me'));
   const [splitTouched, setSplitTouched] = useState(!!existing);
+  const [customSplit, setCustomSplit] = useState<Split | null>(null);
   const [payment, setPayment] = useState<PaymentMethod>(existing?.paymentMethod ?? 'cash');
   const [isPrepaid, setIsPrepaid] = useState(existing?.isPrepaid ?? false);
   const [isPrivate, setIsPrivate] = useState(existing?.isPrivate ?? false);
@@ -156,12 +158,26 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const payerName = (id: string) => (id === me.id ? 'Ich' : (participants.find((p) => p.id === id)?.name ?? '?'));
   const others = participants.filter((p) => p.id !== me.id);
 
+  /** Short label of a custom split, e.g. "70/30" for two people. */
+  function customLabel(): string {
+    const sp = buildSplit();
+    if (sp.shares.length === 1) return sp.shares[0]!.personId === me.id ? 'Nur ich' : 'Andere';
+    if (sp.shares.length === 2 && amountMinor > 0) {
+      const mine = sp.shares.find((x) => x.personId === me.id);
+      if (mine) {
+        const pct = Math.round((myShareMinor({ amountMinor, split: sp, payerId }, me.id) / amountMinor) * 100);
+        return `${pct}/${100 - pct}`;
+      }
+    }
+    return 'Indiv.';
+  }
+
   function buildSplit(): Split {
     if (effectiveSplit === 'me') return existing && choiceOf(existing.split) === 'me' ? existing.split : splitOnlyMe(me.id);
     if (effectiveSplit === 'equal') {
       return existing && choiceOf(existing.split) === 'equal' ? existing.split : splitEqual(participants.map((p) => p.id));
     }
-    return existing!.split;
+    return customSplit ?? existing?.split ?? splitOnlyMe(me.id);
   }
 
   async function save() {
@@ -220,6 +236,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
     setManualCat(null);
     setSplitTouched(false);
     setSplitChoice('me');
+    setCustomSplit(null);
     setIsPrepaid(false);
     setIsPrivate(false);
     setPeriodOn(false);
@@ -358,9 +375,11 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
               <span className="seg">
                 <button aria-pressed={effectiveSplit === 'me'} onClick={() => { setSplitChoice('me'); setSplitTouched(true); }}>Nur ich</button>
                 <button aria-pressed={effectiveSplit === 'equal'} onClick={() => { setSplitChoice('equal'); setSplitTouched(true); }}>
-                  {others.length === 1 ? `50/50 mit ${others[0]!.name}` : `Gleich auf ${participants.length}`}
+                  {others.length === 1 ? '50/50' : `÷ ${participants.length}`}
                 </button>
-                {effectiveSplit === 'custom' && <button aria-pressed>Individuell</button>}
+                <button aria-pressed={effectiveSplit === 'custom'} aria-label="Aufteilung anpassen" onClick={() => setSheet('split')}>
+                  {effectiveSplit === 'custom' ? customLabel() : '⋯'}
+                </button>
               </span>
             </div>
           )}
@@ -474,6 +493,24 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
           </div>
           <p className="hint" style={{ marginTop: 12 }}>Deine Wahl wird für diese Beschreibung gemerkt. Eigene Kategorien folgen in Meilenstein 2.</p>
         </Sheet>
+      )}
+
+      {sheet === 'split' && (
+        <SplitSheet
+          participants={participants}
+          meId={me.id}
+          payerId={payerId}
+          amountMinor={amountMinor}
+          currency={currency}
+          initial={effectiveSplit === 'me' ? splitEqual(participants.map((p) => p.id)) : buildSplit()}
+          onClose={() => setSheet(null)}
+          onSave={(sp) => {
+            setCustomSplit(sp);
+            setSplitTouched(true);
+            setSplitChoice(choiceOf(sp));
+            setSheet(null);
+          }}
+        />
       )}
 
       {sheet === 'assign' && (

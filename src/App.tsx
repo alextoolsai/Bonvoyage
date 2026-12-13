@@ -5,6 +5,7 @@ import { Days } from './screens/Days';
 import { Menu } from './screens/Menu';
 import { Overview } from './screens/Overview';
 import { Placeholder } from './screens/Placeholder';
+import { Balances } from './screens/Balances';
 import { QuickEntry } from './screens/QuickEntry';
 import { Trash } from './screens/Trash';
 import { TripForm } from './screens/TripForm';
@@ -28,7 +29,7 @@ function Shell() {
         <Route path="/" element={<Overview data={data} />} />
         <Route path="/tage" element={<Days data={data} />} />
         <Route path="/analyse" element={<Placeholder title="Analyse" emoji="📊" text="Ring, Tagesbalken und Ortsvergleich kommen in Meilenstein 3." />} />
-        <Route path="/salden" element={<Placeholder title="Salden" emoji="🤝" text="Wer schuldet wem – kommt in Meilenstein 2." />} />
+        <Route path="/salden" element={<Balances data={data} />} />
         <Route path="/neu" element={<QuickEntry data={data} />} />
         <Route path="/ausgabe/:id" element={<QuickEntry data={data} />} />
         <Route path="/menue" element={<Menu data={data} />} />

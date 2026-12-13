@@ -398,3 +398,28 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .period-card { margin-top: 10px; }
 .period-card__fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding-top: 10px; }
 .period-card__fields .field { margin-bottom: 8px; min-width: 0; }
+
+/* Salden */
+.pos { color: var(--accent-strong); }
+.neg { color: #c2410c; }
+:root[data-theme='dark'] .neg { color: #fb923c; }
+.balance-hero__top { display: flex; align-items: center; gap: 14px; }
+.avatar { flex: none; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: var(--hero-accent); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.balance-hero__actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin-top: 18px; }
+.btn--hero { background: var(--hero-accent); color: #0b2e2b; min-height: 48px; padding: 0 8px; font-size: 15px; }
+.btn--hero-2 { background: rgba(255, 255, 255, 0.12); color: #fff; min-height: 48px; padding: 0 8px; font-size: 15px; }
+.btn--hero-2:disabled { opacity: 0.45; }
+.item-row { gap: 12px; }
+.item-row--done .row__title, .item-row--done .row__sub, .item-row--done .row__right { opacity: 0.45; }
+.check { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; margin-left: -6px; }
+.check::before { content: ''; position: absolute; }
+.check { position: relative; }
+.check:not(.check--on)::after { content: ''; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 50%; }
+.check--on svg { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--accent); color: #fff; }
+.icon-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--text-3); margin-right: -10px; }
+.icon-btn svg { width: 20px; height: 20px; }
+.seg--wide { display: flex; }
+.seg--wide button { flex: 1; }
+.split-row { gap: 8px; }
+.split-row__input { display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-2); font-size: 14px; }
+.split-row__input .input { width: 92px; text-align: right; padding: 8px 10px; min-height: 40px; }
