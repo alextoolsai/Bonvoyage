@@ -485,3 +485,6 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .sub-budget__track .sub-budget__fill--warn { background: #dda73a; }
 .sub-budget__track .sub-budget__fill--over { background: #e07a3b; }
 .notice--link { text-decoration: none; }
+.backup-notice__actions { display: flex; gap: 18px; margin-top: 6px; }
+.backup-notice__actions .link { font-size: 15px; padding: 6px 0; }
+.link--muted { color: var(--text-2); font-weight: 500; }

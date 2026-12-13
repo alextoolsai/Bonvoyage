@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
-import { createBackup, parseBackup, restoreBackup } from './backup';
+import { BACKUP_INTERVAL_MS, createBackup, needsBackupReminder, parseBackup, restoreBackup } from './backup';
 import { createTrip } from './repo';
 
 beforeEach(async () => {
@@ -38,5 +38,25 @@ describe('backup', () => {
     expect(() => parseBackup('{"app":"Other","data":{}}')).toThrow(/keine BonVoyage/);
     expect(() => parseBackup('{"app":"BonVoyage","format":99,"data":{}}')).toThrow(/neueren/);
     expect(() => parseBackup('{"app":"BonVoyage","format":1,"data":{"trips":[]}}')).toThrow(/unvollständig/);
+  });
+});
+
+describe('needsBackupReminder', () => {
+  const now = 1_800_000_000_000;
+  const day = 86_400_000;
+  it('stays quiet without data or without changes since the last backup', () => {
+    expect(needsBackupReminder({ now })).toBe(false);
+    expect(needsBackupReminder({ now, lastBackup: now - 10 * day, lastChange: now - 11 * day })).toBe(false);
+  });
+  it('reminds right away if there was never a backup', () => {
+    expect(needsBackupReminder({ now, lastChange: now - 1000 })).toBe(true);
+  });
+  it('reminds 3 days after the last backup if something changed', () => {
+    expect(needsBackupReminder({ now, lastBackup: now - 2 * day, lastChange: now - day })).toBe(false);
+    expect(needsBackupReminder({ now, lastBackup: now - BACKUP_INTERVAL_MS, lastChange: now - day })).toBe(true);
+  });
+  it('"Später" snoozes for 3 days', () => {
+    expect(needsBackupReminder({ now, snoozedAt: now - day, lastChange: now - 1000 })).toBe(false);
+    expect(needsBackupReminder({ now, lastBackup: now - 9 * day, snoozedAt: now - 4 * day, lastChange: now - 1000 })).toBe(true);
   });
 });

@@ -89,3 +89,19 @@ export async function shareOrDownload(file: File, title: string): Promise<'share
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return 'downloaded';
 }
+
+export const SETTING_BACKUP_SNOOZE = 'backupSnoozedAt';
+export const BACKUP_INTERVAL_MS = 3 * 86_400_000;
+
+/**
+ * Remind every 3 days, but only if something changed since the last backup.
+ * "Später" snoozes for another 3 days.
+ */
+export function needsBackupReminder(o: { lastBackup?: number; snoozedAt?: number; lastChange?: number; now: number }): boolean {
+  if (!o.lastChange) return false;
+  if (o.lastBackup && o.lastChange <= o.lastBackup) return false;
+  const since = Math.max(o.lastBackup ?? 0, o.snoozedAt ?? 0);
+  // Never backed up and never snoozed: remind as soon as there is data.
+  if (since === 0) return true;
+  return o.now - since >= BACKUP_INTERVAL_MS;
+}

@@ -12,6 +12,9 @@ import { placeForDate } from '../lib/places';
 import { budgetStatus, placeStats, subBudgets, type Scope } from '../lib/budget';
 import { shortCategoryName } from '../lib/derive';
 import { listDates } from '../lib/periods';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
+import { exportBackupFile, needsBackupReminder, SETTING_BACKUP_SNOOZE, SETTING_LAST_BACKUP } from '../db/backup';
 
 const SCOPE_KEY = 'bv-scope';
 
@@ -31,6 +34,12 @@ export function Overview({ data }: { data: TripData }) {
   else if (dayNo > tripDays) eyebrow = 'Reise beendet';
   else eyebrow = `Tag ${dayNo} von ${tripDays}${currentPlace ? ` · ${currentPlace.name}` : ''}`;
 
+  const backupInfo = useLiveQuery(async () => ({
+    last: (await db.settings.get(SETTING_LAST_BACKUP))?.value as number | undefined,
+    snoozed: (await db.settings.get(SETTING_BACKUP_SNOOZE))?.value as number | undefined,
+  }), []);
+  const lastChange = Math.max(0, trip.updatedAt, ...expenses.map((e) => e.updatedAt), ...data.settlements.map((x) => x.createdAt ?? 0));
+  const showBackup = !!backupInfo && needsBackupReminder({ lastBackup: backupInfo.last, snoozedAt: backupInfo.snoozed, lastChange: expenses.length ? lastChange : 0, now: Date.now() });
   const group = data.participants.length > 1;
   const effScope: Scope = group ? scope : 'me';
   const s = budgetStatus(trip, expenses, me.id, today, effScope);
@@ -113,6 +122,20 @@ export function Overview({ data }: { data: TripData }) {
             {s.savePerDay !== undefined && s.savePerDay > 0
               ? `Mit ${formatEurWhole(s.savePerDay)} weniger pro Tag bleibst du im Rahmen von ${formatEurWhole(s.budget)}.`
               : `Noch ${formatEurWhole(s.budget - s.forecast)} Luft bis ${formatEurWhole(s.budget)} – etwas sparsamer bleiben.`}
+          </div>
+        </div>
+      )}
+
+      {showBackup && (
+        <div className="notice notice--info backup-notice">
+          <Icon name="info" />
+          <div>
+            <strong>{backupInfo?.last ? 'Zeit für eine Sicherung' : 'Noch keine Sicherung'}</strong>
+            Deine Daten liegen nur auf diesem iPhone. Sichere sie z. B. in iCloud Drive.
+            <span className="backup-notice__actions">
+              <button className="link" onClick={() => void exportBackupFile()}>Jetzt sichern</button>
+              <button className="link link--muted" onClick={() => void db.settings.put({ key: SETTING_BACKUP_SNOOZE, value: Date.now() })}>Später</button>
+            </span>
           </div>
         </div>
       )}

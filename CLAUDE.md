@@ -157,8 +157,8 @@ Antippen überspringt zur Bestätigung. Bei `prefers-reduced-motion` nur die Bes
 ## Meilensteine
 
 - [ ] **M1 Grundgerüst:** Projekt, PWA, Deploy auf GitHub Pages, Dexie-Schema, Reisen und Orte anlegen/bearbeiten, Schnelleingabe mit Ziffernfeld, Tagesliste, Bearbeiten/Löschen, Wechselkurse mit Cache, Speicher-Animation. Ergebnis: auf dem iPhone installierbar.
-- [ ] **M2 Logik:** Kategorien inkl. Emojis und Auto-Zuordnung, Zeiträume/Tagessätze, Ortsanteile, Aufteilung und Salden, Budget mit Prognose und Warnungen. Vollständige Vitest-Abdeckung der Rechenlogik.
-- [ ] **M3 Auswertung und Sicherheit:** Analyse (Ring, Tagesbalken, Ortsvergleich, Filter, Mein Anteil/Gruppe, Kennzahlen), Export JSON/CSV, Import, Backup-Erinnerung alle 3 Tage, Papierkorb.
+- [x] **M2 Logik:** Kategorien inkl. Emojis und Auto-Zuordnung, Zeiträume/Tagessätze, Ortsanteile, Aufteilung und Salden, Budget mit Prognose und Warnungen. Vollständige Vitest-Abdeckung der Rechenlogik.
+- [x] **M3 Auswertung und Sicherheit:** Analyse (Ring, Tagesbalken, Ortsvergleich, Filter, Mein Anteil/Gruppe, Kennzahlen), Export JSON/CSV, Import, Backup-Erinnerung alle 3 Tage, Papierkorb.
 - [ ] **M4 Gemeinsam:** Firebase-Sync, Einladung per Link, Anmeldung (Apple/Google/E-Mail), Verknüpfung mit Person, „erfasst von“, Privat-Ausgaben bleiben lokal.
 - [ ] **Später:** Reisevergleich, Foto vom Beleg, Alltagsmodus mit Monatsbudget und Abos.
 
