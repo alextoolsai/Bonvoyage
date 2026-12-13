@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { analysisRange, analyze, comparePlaces, DEFAULT_FILTER } from './analysis';
+import { analysisRange, analyze, comparePlaces, DEFAULT_FILTER as WITH_PREPAID } from './analysis';
+
+const DEFAULT_FILTER = { ...WITH_PREPAID, prepaid: false };
 import { splitEqual } from './split';
 import { exp, place, trip } from '../test/factory';
 
@@ -75,5 +77,28 @@ describe('comparePlaces', () => {
     expect(r.comparison?.pct).toBeCloseTo(1 - 3000 / 3500);
     expect(r.comparison?.category?.categoryId).toBe('fun');
     expect(r.comparison?.category?.pct).toBeCloseTo(-1);
+  });
+});
+
+describe('analyze with prepaid costs', () => {
+  it('adds prepaid in full to total and categories, but not to days', () => {
+    const a = analyze(t, places, expenses, 'me', today, WITH_PREPAID)!;
+    expect(a.prepaid).toBeCloseTo(20000);
+    expect(a.total).toBeCloseTo(33000);
+    expect(a.avgPerDay).toBeCloseTo(3250);
+    expect(a.byCategory.get('flight')).toBeCloseTo(20000);
+    expect(a.bars.reduce((s, b) => s + b.eur, 0)).toBeCloseTo(13000);
+  });
+  it('shows prepaid costs before the trip starts', () => {
+    const a = analyze(t, places, expenses, 'me', '2026-12-20', WITH_PREPAID)!;
+    expect(a.total).toBeCloseTo(20000);
+    expect(a.days).toBe(0);
+    expect(a.bars).toEqual([]);
+    expect(a.avgPerDay).toBeUndefined();
+    expect(analyze(t, places, expenses, 'me', '2026-12-20', DEFAULT_FILTER)).toBeUndefined();
+  });
+  it('ignores prepaid for a single place', () => {
+    const kc = analyze(t, places, expenses, 'me', today, { ...WITH_PREPAID, period: { kind: 'place', placeId: 'kc' } })!;
+    expect(kc.prepaid).toBe(0);
   });
 });

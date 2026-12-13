@@ -8,7 +8,9 @@ import { TripSwitcher } from '../components/TripSwitcher';
 import type { TripData } from '../data/useTripData';
 import { daysInclusive, diffDays, formatShortDate, todayISO } from '../lib/dates';
 import { formatEurWhole } from '../lib/money';
-import { placeForDate } from '../lib/places';
+import { placeForDate, placeWindow } from '../lib/places';
+import { nextMilestone } from '../lib/milestone';
+import { TransportIcon } from '../components/TransportIcon';
 import { budgetStatus, placeStats, subBudgets, type Scope } from '../lib/budget';
 import { shortCategoryName } from '../lib/derive';
 import { listDates } from '../lib/periods';
@@ -30,7 +32,8 @@ export function Overview({ data }: { data: TripData }) {
   const currentPlace = placeForDate(places, today);
 
   let eyebrow: string;
-  if (dayNo < 1) eyebrow = `Noch ${1 - dayNo} ${1 - dayNo === 1 ? 'Tag' : 'Tage'} bis zur Abreise`;
+  if (dayNo < 1) eyebrow = dayNo === 0 ? 'Morgen geht’s los' : `Noch ${1 - dayNo} Tage bis zur Abreise`;
+  else if (dayNo === 1) eyebrow = `Heute geht’s los · Tag 1 von ${tripDays}${currentPlace ? ` · ${currentPlace.name}` : ''}`;
   else if (dayNo > tripDays) eyebrow = 'Reise beendet';
   else eyebrow = `Tag ${dayNo} von ${tripDays}${currentPlace ? ` · ${currentPlace.name}` : ''}`;
 
@@ -40,6 +43,15 @@ export function Overview({ data }: { data: TripData }) {
   }), []);
   const lastChange = Math.max(0, trip.updatedAt, ...expenses.map((e) => e.updatedAt), ...data.settlements.map((x) => x.createdAt ?? 0));
   const showBackup = !!backupInfo && needsBackupReminder({ lastBackup: backupInfo.last, snoozedAt: backupInfo.snoozed, lastChange: expenses.length ? lastChange : 0, now: Date.now() });
+  const now = new Date();
+  const milestone = nextMilestone(trip, data.routes, today, `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+  const milestoneMode = (() => {
+    if (!milestone) return undefined;
+    if (milestone.text === 'Abreise') return trip.outbound?.[0]?.mode;
+    if (milestone.text === 'Rückreise') return trip.inbound?.[0]?.mode;
+    return data.routes.find((r) => milestone.text.endsWith(`nach ${r.to.name}`))?.leg?.modes[0];
+  })();
+  const shownPlaces = placeWindow(places, today);
   const group = data.participants.length > 1;
   const effScope: Scope = group ? scope : 'me';
   const s = budgetStatus(trip, expenses, me.id, today, effScope);
@@ -64,15 +76,30 @@ export function Overview({ data }: { data: TripData }) {
     <div className="page">
       <header className="page-head">
         <div style={{ minWidth: 0 }}>
-          <p className="eyebrow">{eyebrow}</p>
+          <p className="eyebrow eyebrow--small">{eyebrow}</p>
           <TripSwitcher trip={trip} />
         </div>
-        <button className="round-btn" aria-label="Menü" onClick={() => navigate('/menue')}>
-          <Icon name="menu" />
-        </button>
+        <div className="head-actions">
+          <button className="round-btn" aria-label="Reise, Orte und Budgets" data-tour="menu" onClick={() => navigate('/menue')}>
+            <Icon name="menu" />
+          </button>
+          <button className="round-btn" aria-label="Einstellungen" data-tour="settings" onClick={() => navigate('/einstellungen')}>
+            <Icon name="gear" />
+          </button>
+        </div>
       </header>
 
-      <section className="hero">
+      {milestone && (milestone.text !== 'Abreise' || milestone.time || milestone.detail) && (
+        <p className="milestone">
+          {milestoneMode && <TransportIcon mode={milestoneMode} />}
+          <span>
+            <strong>{milestone.when}{milestone.time ? ` ${milestone.time}` : ''}</strong> · {milestone.text}
+            {milestone.detail && <span className="milestone__detail"> · {milestone.detail}</span>}
+          </span>
+        </p>
+      )}
+
+      <section className="hero" data-tour="hero">
         {showAvailable ? (
           <>
             <p className="hero__label">
@@ -103,7 +130,7 @@ export function Overview({ data }: { data: TripData }) {
               {hasBudget ? (
                 <span>Budget {formatEurWhole(s.budget)}</span>
               ) : (
-                <Link to="/reise" className="hero__link">Budget festlegen</Link>
+                <Link to="/budgets" className="hero__link">Budget festlegen</Link>
               )}
             </div>
           </>
@@ -194,9 +221,17 @@ export function Overview({ data }: { data: TripData }) {
 
       {places.length > 0 && (
         <>
-          <h2 className="section-title">Orte</h2>
+          <h2 className="section-title">
+            <span>
+              Orte{' '}
+              <span className="section-title__meta">
+                {places.length} {places.length === 1 ? 'Ort' : 'Orte'} · {data.routes.length} {data.routes.length === 1 ? 'Strecke' : 'Strecken'}
+              </span>
+            </span>
+            {shownPlaces.length < places.length && <Link to="/menue" className="link" style={{ fontSize: 16 }}>Alle</Link>}
+          </h2>
           <div className="places">
-            {interleave(places, legs).map((item) => {
+            {interleave(shownPlaces, legs).map((item) => {
               if (item.kind === 'route') {
                 const r = item.route;
                 const modes = r.leg?.modes ?? [];

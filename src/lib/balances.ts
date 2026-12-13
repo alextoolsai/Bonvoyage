@@ -111,3 +111,10 @@ export function reminderText(opts: { name: string; tripName: string; eurText: st
     `Kein Stress – gleich es einfach aus, wenn es dir passt. Danke dir! 😊`
   );
 }
+
+/** "Du zahlst Anna", "Anna zahlt dir", "Anna zahlt Ben" – the amount is shown next to it. */
+export function transferSentence(fromId: string, toId: string, meId: string, name: (id: string) => string): string {
+  if (fromId === meId) return `Du zahlst ${name(toId)}`;
+  if (toId === meId) return `${name(fromId)} zahlt dir`;
+  return `${name(fromId)} zahlt ${name(toId)}`;
+}

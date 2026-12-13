@@ -6,6 +6,7 @@ import { analyze, comparePlaces, DEFAULT_FILTER, type AnalysisFilter, type Analy
 import { shortCategoryName } from '../lib/derive';
 import { formatShortDate, todayISO } from '../lib/dates';
 import { formatEur, formatEurWhole } from '../lib/money';
+import { Icon } from '../components/Icon';
 
 
 const REST_COLOR = '#B8BEC8';
@@ -35,59 +36,82 @@ export function Analysis({ data }: { data: TripData }) {
     return RING_COLORS[i] ?? REST_COLOR;
   };
   const subs = subBudgets(trip, places, expenses, me.id);
-  const sameMonth = a && a.from.slice(0, 7) === a.to.slice(0, 7);
-  const rangeLabel = a ? (a.from === a.to ? formatShortDate(a.from) : sameMonth ? `${Number(a.from.slice(8))}.–${formatShortDate(a.to)}` : `${formatShortDate(a.from)} – ${formatShortDate(a.to)}`) : '';
+  const sameMonth = a?.from && a.to && a.from.slice(0, 7) === a.to.slice(0, 7);
+  const rangeLabel = !a?.from || !a.to ? 'vor Reisebeginn' : a.from === a.to ? formatShortDate(a.from) : sameMonth ? `${Number(a.from.slice(8))}.–${formatShortDate(a.to)}` : `${formatShortDate(a.from)} – ${formatShortDate(a.to)}`;
+  const withPrepaid = filter.prepaid && filter.period.kind === 'all';
+  const periodValue = filter.period.kind === 'place' ? `place:${filter.period.placeId}` : filter.period.kind;
 
   return (
     <div className="page">
       <header className="page-head">
         <div>
-          <p className="eyebrow">{a ? `${rangeLabel} · vor Ort, ohne Vorab` : trip.name}</p>
+          <p className="eyebrow">{rangeLabel} · {withPrepaid ? 'inkl. Vorab' : 'nur vor Ort'}</p>
           <h1 className="title">Analyse</h1>
         </div>
       </header>
 
-      {group && (
-        <span className="seg" style={{ marginBottom: 12 }} role="group" aria-label="Berechnung">
-          <button aria-pressed={filter.scope === 'me'} onClick={() => set({ scope: 'me' })}>Mein Anteil</button>
-          <button aria-pressed={filter.scope === 'group'} onClick={() => set({ scope: 'group' })}>Gruppe</button>
-        </span>
-      )}
-
-      <div className="chips" role="group" aria-label="Zeitraum">
-        <button className={`chip${filter.period.kind === 'all' ? ' chip--on' : ''}`} onClick={() => set({ period: { kind: 'all' } })}>Ganze Reise</button>
-        <button className={`chip${filter.period.kind === 'last7' ? ' chip--on' : ''}`} onClick={() => set({ period: { kind: 'last7' } })}>Letzte 7 Tage</button>
-        {places.map((p) => (
-          <button
-            key={p.id}
-            className={`chip${filter.period.kind === 'place' && filter.period.placeId === p.id ? ' chip--on' : ''}`}
-            onClick={() => set({ period: { kind: 'place', placeId: p.id } })}
-          >
-            {p.name}
-          </button>
-        ))}
-      </div>
-      <div className="chips" role="group" aria-label="Zahlung und Zahler" style={{ marginTop: 6 }}>
-        {([['all', 'Bar + Karte'], ['cash', 'Nur bar'], ['card', 'Nur Karte']] as const).map(([v, l]) => (
-          <button key={v} className={`chip chip--small${filter.payment === v ? ' chip--on' : ''}`} onClick={() => set({ payment: v })}>{l}</button>
-        ))}
+      <section className="card card--list filter-card" aria-label="Filter">
         {group && (
-          <>
-            <span className="chips__sep" aria-hidden="true" />
-            <button className={`chip chip--small${filter.payer === 'all' ? ' chip--on' : ''}`} onClick={() => set({ payer: 'all' })}>Alle Zahler</button>
-            {participants.map((p) => (
-              <button key={p.id} className={`chip chip--small${filter.payer === p.id ? ' chip--on' : ''}`} onClick={() => set({ payer: p.id })}>
-                {p.isMe ? 'Ich zahlte' : `${p.name} zahlte`}
-              </button>
-            ))}
-          </>
+          <div className="list-item">
+            <span className="list-item__main">Berechnung</span>
+            <span className="seg" role="group" aria-label="Berechnung">
+              <button aria-pressed={filter.scope === 'me'} onClick={() => set({ scope: 'me' })}>Mein Anteil</button>
+              <button aria-pressed={filter.scope === 'group'} onClick={() => set({ scope: 'group' })}>Gruppe</button>
+            </span>
+          </div>
         )}
-      </div>
+        <label className="list-item">
+          <span className="list-item__main">Zeitraum</span>
+          <span className="select-inline">
+            <select
+              value={periodValue}
+              onChange={(e) => {
+                const v = e.target.value;
+                set({ period: v.startsWith('place:') ? { kind: 'place', placeId: v.slice(6) } : { kind: v as 'all' | 'last7' } });
+              }}
+            >
+              <option value="all">Ganze Reise</option>
+              <option value="last7">Letzte 7 Tage</option>
+              {places.map((p) => <option key={p.id} value={`place:${p.id}`}>Nur {p.name}</option>)}
+            </select>
+            <Icon name="chevronDown" />
+          </span>
+        </label>
+        {filter.period.kind === 'all' && (
+          <div className="list-item">
+            <span className="list-item__main">Vorab-Kosten</span>
+            <span className="seg" role="group" aria-label="Vorab-Kosten">
+              <button aria-pressed={filter.prepaid} onClick={() => set({ prepaid: true })}>Mit</button>
+              <button aria-pressed={!filter.prepaid} onClick={() => set({ prepaid: false })}>Ohne</button>
+            </span>
+          </div>
+        )}
+        <div className="list-item">
+          <span className="list-item__main">Zahlung</span>
+          <span className="seg" role="group" aria-label="Zahlung">
+            {([['all', 'Alle'], ['cash', 'Bar'], ['card', 'Karte']] as const).map(([v, l]) => (
+              <button key={v} aria-pressed={filter.payment === v} onClick={() => set({ payment: v })}>{l}</button>
+            ))}
+          </span>
+        </div>
+        {group && (
+          <label className="list-item">
+            <span className="list-item__main">Bezahlt von</span>
+            <span className="select-inline">
+              <select value={filter.payer} onChange={(e) => set({ payer: e.target.value })}>
+                <option value="all">Allen</option>
+                {participants.map((p) => <option key={p.id} value={p.id}>{p.isMe ? 'Mir' : p.name}</option>)}
+              </select>
+              <Icon name="chevronDown" />
+            </span>
+          </label>
+        )}
+      </section>
 
       {!a || a.total === 0 ? (
         <div className="card empty" style={{ marginTop: 14 }}>
           <span className="empty__emoji">📊</span>
-          {!a ? 'Die Auswertung startet mit dem ersten Reisetag.' : 'Für diese Auswahl gibt es noch keine Ausgaben vor Ort.'}
+          {!a ? 'Die Auswertung startet mit dem ersten Reisetag. Vorab-Kosten siehst du mit „Vorab-Kosten: Mit“.' : 'Für diese Auswahl gibt es noch keine Ausgaben.'}
         </div>
       ) : (
         <>
@@ -112,10 +136,10 @@ export function Analysis({ data }: { data: TripData }) {
 
           <section className="card chart-card">
             <div className="chart-card__head">
-              <span className="chart-card__title">Pro Tag</span>
-              {a.targetPerDay !== undefined && <span className="muted small">Linie = Tagesziel {formatEurWhole(a.targetPerDay)}</span>}
+              <span className="chart-card__title">Pro Tag{withPrepaid ? ' · ohne Vorab' : ''}</span>
+              {a.targetPerDay !== undefined && a.bars.length > 0 && <span className="muted small">Linie = Tagesziel {formatEurWhole(a.targetPerDay)}</span>}
             </div>
-            <DayBars a={a} />
+            {a.bars.length > 0 ? <DayBars a={a} /> : <p className="muted small" style={{ margin: 0 }}>Startet mit dem ersten Reisetag ({formatShortDate(trip.startDate)}).</p>}
           </section>
 
           {cmp.rows.length > 1 && (
@@ -153,7 +177,8 @@ export function Analysis({ data }: { data: TripData }) {
                 onClick={() => navigate(`/ausgabe/${a.biggest!.expense.id}`)}
               />
             )}
-            <Kpi label="Ø pro Tag" value={formatEurWhole(a.avgPerDay)} sub={`${a.days} ${a.days === 1 ? 'Tag' : 'Tage'}`} />
+            {a.avgPerDay !== undefined && <Kpi label="Ø pro Tag vor Ort" value={formatEurWhole(a.avgPerDay)} sub={`${a.days} ${a.days === 1 ? 'Tag' : 'Tage'}`} />}
+            {a.prepaid > 0 && <Kpi label="Vorab bezahlt" value={formatEurWhole(a.prepaid)} sub="Flug, Unterkunft & Co." />}
             {a.cardFees >= 0.5 && <Kpi label="Kartenaufschlag" value={formatEur(a.cardFees)} />}
           </div>
         </>
@@ -224,7 +249,7 @@ function Donut({ a, color }: { a: AnalysisResult; color: (id: string) => string 
       </svg>
       <div className="donut__center">
         <span className="donut__total">{formatEurWhole(a.total)}</span>
-        <span className="donut__avg">Ø {formatEurWhole(a.avgPerDay)} / Tag</span>
+        {a.avgPerDay !== undefined ? <span className="donut__avg">Ø {formatEurWhole(a.avgPerDay)} / Tag</span> : <span className="donut__avg">vorab</span>}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import type { TripData } from '../data/useTripData';
 import { addSettlement, deleteSettlement, lookupRate, settleItem, unsettleItem } from '../db/repo';
-import { balances, openItems, reminderText, settlementEur, suggestTransfers, type OpenItem } from '../lib/balances';
+import { balances, openItems, reminderText, settlementEur, suggestTransfers, transferSentence, type OpenItem, type Transfer } from '../lib/balances';
 import { formatShortDate, isValidISODate, todayISO } from '../lib/dates';
 import { currencyDecimals, formatEur, formatMinor } from '../lib/money';
 import type { ISODate, Person } from '../lib/types';
@@ -14,6 +14,7 @@ export function Balances({ data }: { data: TripData }) {
   const { trip, participants, me, expenses, settlements, categoryById } = data;
   const [showSettle, setShowSettle] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [showItems, setShowItems] = useState(false);
   const today = todayISO();
 
   if (participants.length < 2) {
@@ -53,14 +54,8 @@ export function Balances({ data }: { data: TripData }) {
   else if (counterpart) heroLabel = mine > 0 ? `${counterpart.name} schuldet dir` : `Du schuldest ${counterpart.name}`;
   else heroLabel = mine > 0 ? 'Du bekommst insgesamt' : 'Du schuldest insgesamt';
 
-  // Who should get a reminder: with 2 people the companion, otherwise the biggest debtor towards me.
-  const remindTarget: Person | undefined =
-    mine > 0.5 ? (counterpart ?? participants.find((p) => p.id === transfers.find((t) => t.toId === me.id)?.fromId)) : undefined;
-  const remindAmount = remindTarget ? (counterpart ? mine : transfers.find((t) => t.fromId === remindTarget.id && t.toId === me.id)?.eur ?? 0) : 0;
-
-  async function remind() {
-    if (!remindTarget) return;
-    const text = reminderText({ name: remindTarget.name, tripName: trip.name, eurText: formatEur(remindAmount), localText: asLocal(remindAmount) });
+  async function remind(person: Person, eur: number) {
+    const text = reminderText({ name: person.name, tripName: trip.name, eurText: formatEur(eur), localText: asLocal(eur) });
     setShareMsg(null);
     try {
       if (navigator.share) await navigator.share({ text });
@@ -95,32 +90,60 @@ export function Balances({ data }: { data: TripData }) {
             )}
           </div>
         </div>
-        <div className="balance-hero__actions">
-          <button className="btn btn--hero" onClick={() => setShowSettle(true)}>Ausgleich erfassen</button>
-          <button className="btn btn--hero-2" disabled={!remindTarget} onClick={() => void remind()}>Erinnern</button>
-        </div>
       </section>
-      {shareMsg && <p className="hint" style={{ marginTop: 10 }}>{shareMsg}</p>}
 
-      {participants.length > 2 && transfers.length > 0 && (
+      <h2 className="section-title">
+        <span>So gleicht ihr aus</span>
+        <button className="link" style={{ fontSize: 16, padding: '6px 0' }} onClick={() => setShowSettle(true)}>+ Zahlung</button>
+      </h2>
+      <div className="card card--list">
+        {transfers.length === 0 && <p className="empty">Alles ausgeglichen – niemand schuldet jemandem etwas. 🎉</p>}
+        {transfers.map((t) => (
+          <TransferRow
+            key={`${t.fromId}>${t.toId}`}
+            t={t}
+            text={transferSentence(t.fromId, t.toId, me.id, name)}
+            local={asLocal(t.eur)}
+            mine={t.fromId === me.id ? 'pay' : t.toId === me.id ? 'get' : undefined}
+            onRemind={t.toId === me.id ? () => void remind(participants.find((p) => p.id === t.fromId)!, t.eur) : undefined}
+            onDone={() =>
+              void addSettlement({
+                id: crypto.randomUUID(), tripId: trip.id, fromPersonId: t.fromId, toPersonId: t.toId, amountMinor: t.eur,
+                currency: 'EUR', rate: 1, date: today, note: '', createdAt: Date.now(),
+              })
+            }
+          />
+        ))}
+      </div>
+      {shareMsg && <p className="hint" style={{ marginTop: 10 }}>{shareMsg}</p>}
+      {participants.length > 2 && (
+        <p className="hint" style={{ margin: '8px 4px 0' }}>So sind es möglichst wenige Überweisungen – nicht jede Ausgabe einzeln.</p>
+      )}
+
+      {participants.length > 2 && (
         <>
-          <h2 className="section-title">Ausgleichsvorschlag</h2>
+          <h2 className="section-title">Stand je Person</h2>
           <div className="card card--list">
-            {transfers.map((t) => (
-              <div key={`${t.fromId}>${t.toId}`} className="list-item">
-                <span className="list-item__main">{name(t.fromId)} → {name(t.toId)}</span>
-                <span className="list-item__value">{formatEur(t.eur)}</span>
-              </div>
-            ))}
+            {participants.map((p) => {
+              const v = bal.get(p.id) ?? 0;
+              return (
+                <div key={p.id} className="list-item">
+                  <span className="list-item__main">{p.isMe ? 'Du' : p.name}</span>
+                  <span className={`list-item__value ${v > 0.5 ? 'pos' : v < -0.5 ? 'neg' : ''}`}>
+                    {Math.abs(v) < 0.5 ? 'ausgeglichen' : v > 0 ? `bekommt ${formatEur(v)}` : `zahlt ${formatEur(-v)}`}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </>
       )}
 
-      <h2 className="section-title">
-        <span>Offene Posten</span>
-        <span className="muted small" style={{ fontWeight: 400 }}>Haken = beglichen</span>
-      </h2>
-      <div className="card card--list">
+      <button className="section-title section-toggle" aria-expanded={showItems} onClick={() => setShowItems(!showItems)}>
+        <span>Einzelne Ausgaben {items.length > 0 && <span className="section-title__meta">{items.filter((i) => !i.settled).length} offen</span>}</span>
+        <Icon name="chevronDown" className={`section-toggle__icon${showItems ? ' section-toggle__icon--open' : ''}`} />
+      </button>
+      {showItems && <div className="card card--list">
         {items.length === 0 && <p className="empty">Noch keine geteilten Ausgaben.</p>}
         {items.map((item) => (
           <ItemRow
@@ -133,16 +156,17 @@ export function Balances({ data }: { data: TripData }) {
             today={today}
           />
         ))}
-      </div>
+      </div>}
+      {showItems && items.length > 0 && <p className="hint" style={{ margin: '8px 4px 0' }}>Haken = diese eine Ausgabe ist beglichen.</p>}
 
       {manual.length > 0 && (
         <>
-          <h2 className="section-title">Ausgleichszahlungen</h2>
+          <h2 className="section-title">Bereits gezahlt</h2>
           <div className="card card--list">
             {manual.map((s) => (
               <div key={s.id} className="list-item">
                 <span className="list-item__main">
-                  {name(s.fromPersonId)} → {name(s.toPersonId)}
+                  {s.fromPersonId === me.id ? `Du hast ${name(s.toPersonId)} gezahlt` : s.toPersonId === me.id ? `${name(s.fromPersonId)} hat dir gezahlt` : `${name(s.fromPersonId)} hat ${name(s.toPersonId)} gezahlt`}
                   <span className="row__sub" style={{ display: 'block' }}>{formatShortDate(s.date)}{s.note ? ` · ${s.note}` : ''}</span>
                 </span>
                 <span className="list-item__value">
@@ -162,10 +186,6 @@ export function Balances({ data }: { data: TripData }) {
         </>
       )}
 
-      <p className="hint" style={{ marginTop: 14 }}>
-        <span className="pos">Grün</span>: du bekommst Geld. <span className="neg">Orange</span>: du schuldest. Ein Haken bucht automatisch eine
-        Ausgleichszahlung über genau diesen Betrag; Teilzahlungen erfasst du über „Ausgleich erfassen“.
-      </p>
 
       {showSettle && (
         <SettleSheet
@@ -286,5 +306,36 @@ function SettleSheet({ data, initialFrom, initialTo, initialEur, localCurrency, 
       {error && <p className="error">{error}</p>}
       <button className="btn" onClick={() => void save()}>Speichern</button>
     </Sheet>
+  );
+}
+
+function TransferRow({ t, text, local, mine, onDone, onRemind }: {
+  t: Transfer; text: string; local?: string; mine?: 'pay' | 'get'; onDone: () => void; onRemind?: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <div className="transfer">
+      <div className="transfer__main">
+        <span className="transfer__text">{text}</span>
+        <span className={`transfer__amount${mine === 'get' ? ' pos' : mine === 'pay' ? ' neg' : ''}`}>
+          {formatEur(t.eur)}
+          {local && <span className="row__sub" style={{ display: 'block' }}>≈ {local}</span>}
+        </span>
+      </div>
+      <div className="transfer__actions">
+        {confirm ? (
+          <>
+            <span className="muted small">Wurde bezahlt?</span>
+            <button className="chip chip--small" onClick={() => setConfirm(false)}>Nein</button>
+            <button className="chip chip--small chip--on" onClick={onDone}>Ja, erledigt</button>
+          </>
+        ) : (
+          <>
+            {onRemind && <button className="chip chip--small" onClick={onRemind}>Erinnern</button>}
+            <button className="chip chip--small" onClick={() => setConfirm(true)}>Als bezahlt markieren</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

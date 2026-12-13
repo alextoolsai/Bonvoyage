@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { currencyName, searchCurrencies } from '../lib/currencies';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -64,7 +65,9 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
   const [splitTouched, setSplitTouched] = useState(!!existing);
   const [customSplit, setCustomSplit] = useState<Split | null>(null);
   const [payment, setPayment] = useState<PaymentMethod>(existing?.paymentMethod ?? 'cash');
-  const [isPrepaid, setIsPrepaid] = useState(existing?.isPrepaid ?? false);
+  const [prepaidChoice, setIsPrepaid] = useState<boolean | null>(existing ? existing.isPrepaid : null);
+  // New receipts dated before the trip count as prepaid unless changed by hand.
+  const isPrepaid = prepaidChoice ?? date < trip.startDate;
   const [isPrivate, setIsPrivate] = useState(existing?.isPrivate ?? false);
   const [note, setNote] = useState(existing?.note ?? '');
   const [assignment, setAssignment] = useState<Assignment>(() => (existing ? assignmentOf(existing) : { kind: 'auto' }));
@@ -682,23 +685,24 @@ function DateSheet({
 }
 
 function CurrencySheet({ current, options, onPick, onClose }: { current: string; options: string[]; onPick: (c: string) => void; onClose: () => void }) {
-  const [other, setOther] = useState('');
-  const valid = /^[A-Z]{3}$/.test(other);
+  const [query, setQuery] = useState('');
+  const hits = query.trim() ? searchCurrencies(query).filter((c) => !options.includes(c.code)) : [];
+  const row = (code: string, name: string) => (
+    <button key={code} className="list-item" onClick={() => onPick(code)}>
+      <span className="cur-code">{code}</span>
+      <span className="list-item__main">{name}</span>
+      {code === current && <Icon name="check" className="chev" />}
+    </button>
+  );
   return (
     <Sheet title="Währung" onClose={onClose}>
-      <div className="card card--list">
-        {options.map((c) => (
-          <button key={c} className="list-item" onClick={() => onPick(c)}>
-            <span className="list-item__main">{c === 'EUR' ? 'EUR – Euro' : c}</span>
-            {c === current && <Icon name="check" className="chev" />}
-          </button>
-        ))}
-      </div>
+      <div className="card card--list">{options.map((c) => row(c, currencyName(c)))}</div>
       <label className="field" style={{ marginTop: 14 }}>
-        <span className="field__label">Andere Währung (3 Buchstaben, z. B. USD, VND)</span>
-        <input className="input" value={other} maxLength={3} autoCapitalize="characters" onChange={(e) => setOther(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
+        <span className="field__label">Andere Währung suchen</span>
+        <input className="input" placeholder="z. B. Dong, Dollar oder VND" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <button className="btn" disabled={!valid} onClick={() => onPick(other)}>Verwenden</button>
+      {hits.length > 0 && <div className="card card--list">{hits.slice(0, 8).map((c) => row(c.code, c.name))}</div>}
+      {query.trim() && hits.length === 0 && <p className="hint">Keine Währung gefunden.</p>}
     </Sheet>
   );
 }

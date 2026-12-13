@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balances, openItems, reminderText, settlementEur, settlementForItem, suggestTransfers } from './balances';
+import { balances, openItems, reminderText, settlementEur, settlementForItem, suggestTransfers, transferSentence } from './balances';
 import { splitEqual } from './split';
 import { exp, trip } from '../test/factory';
 import type { Settlement } from './types';
@@ -70,5 +70,14 @@ describe('reminderText', () => {
     const txt = reminderText({ name: 'B', tripName: 'Thailand 2027', eurText: '145,33 €', localText: '5.450 THB' });
     expect(txt).toContain('145,33 € (≈ 5.450 THB)');
     expect(txt).toContain('Hallo B');
+  });
+});
+
+describe('transferSentence', () => {
+  const n = (id: string) => ({ a: 'Anna', b: 'Ben' })[id] ?? '?';
+  it('speaks to me directly', () => {
+    expect(transferSentence('me', 'a', 'me', n)).toBe('Du zahlst Anna');
+    expect(transferSentence('a', 'me', 'me', n)).toBe('Anna zahlt dir');
+    expect(transferSentence('a', 'b', 'me', n)).toBe('Anna zahlt Ben');
   });
 });

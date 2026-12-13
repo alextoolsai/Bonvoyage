@@ -61,7 +61,8 @@ Sprache der App: Deutsch. Sprache im Code (Bezeichner, Kommentare): Englisch.
 ### Budget und Prognose
 
 - Budget je Reise: als Gesamtbetrag oder als Tagesbudget × Reisetage, jederzeit änderbar. Optional Budget je Ort und je Kategorie.
-- Vorab-Kosten (Flug, Impfung, Versicherung) zählen zum Gesamtbudget, nicht zum Tagesdurchschnitt vor Ort.
+- Vorab-Kosten (Flug, Impfung, Versicherung) zählen zum Gesamtbudget, nicht zum Tagesdurchschnitt vor Ort. Neue Belege mit Datum vor Reisebeginn sind automatisch „Vorab“ (abschaltbar).
+- Analyse zeigt Vorab-Kosten standardmäßig mit (Ring, Summe, Kennzahlen), auch schon vor Reisebeginn; Tagesbalken und Ø pro Tag bleiben ohne Vorab. Umschalter „Vorab-Kosten: Mit | Ohne“, nur bei „Ganze Reise“.
 - Bisher = Summe meiner Tagesanteile bis einschließlich heute, ohne Vorab.
 - Fix künftig = bereits erfasste Tagesanteile nach heute.
 - Variabel pro Tag = Bisher ohne Zeitraum-Posten ÷ vergangene Tage.
@@ -78,7 +79,7 @@ Sprache der App: Deutsch. Sprache im Code (Bezeichner, Kommentare): Englisch.
 - Privat-Haken: Ausgabe nur für mich sichtbar (wird später nicht synchronisiert).
 - Saldo je Person = bezahlt − eigener Anteil − erhaltene Ausgleiche + geleistete Ausgleiche. Positiv = bekommt Geld.
 - Jeder offene Anteil hat einen Haken „beglichen“; der Haken erzeugt eine Ausgleichszahlung über genau diesen Betrag. Teilzahlungen möglich.
-- Ausgleichsvorschlag: größter Schuldner zahlt an größten Gläubiger, bis alle Salden null sind.
+- Ausgleichsvorschlag: größter Schuldner zahlt an größten Gläubiger, bis alle Salden null sind. Salden-Seite zeigt ihn als „So gleicht ihr aus“ in Sätzen („Anna zahlt dir 20 €“), je Zeile „Als bezahlt markieren“ (bucht Ausgleich über den vollen Betrag) und „Erinnern“.
 
 ### Geldabheben
 
@@ -156,9 +157,10 @@ Antippen überspringt zur Bestätigung. Bei `prefers-reduced-motion` nur die Bes
 
 ## Meilensteine
 
-- [ ] **M1 Grundgerüst:** Projekt, PWA, Deploy auf GitHub Pages, Dexie-Schema, Reisen und Orte anlegen/bearbeiten, Schnelleingabe mit Ziffernfeld, Tagesliste, Bearbeiten/Löschen, Wechselkurse mit Cache, Speicher-Animation. Ergebnis: auf dem iPhone installierbar.
+- [x] **M1 Grundgerüst:** Projekt, PWA, Deploy auf GitHub Pages, Dexie-Schema, Reisen und Orte anlegen/bearbeiten, Schnelleingabe mit Ziffernfeld, Tagesliste, Bearbeiten/Löschen, Wechselkurse mit Cache, Speicher-Animation. Ergebnis: auf dem iPhone installierbar.
 - [x] **M2 Logik:** Kategorien inkl. Emojis und Auto-Zuordnung, Zeiträume/Tagessätze, Ortsanteile, Aufteilung und Salden, Budget mit Prognose und Warnungen. Vollständige Vitest-Abdeckung der Rechenlogik.
 - [x] **M3 Auswertung und Sicherheit:** Analyse (Ring, Tagesbalken, Ortsvergleich, Filter, Mein Anteil/Gruppe, Kennzahlen), Export JSON/CSV, Import, Backup-Erinnerung alle 3 Tage, Papierkorb.
+- [ ] **Feinschliff vor M4** (Nutzerwunsch 13.12.2026): erst App „fertig“ machen, dann M4. Kopfzeile ☰ = Reise (Orte, Strecken, Hin-/Rückreise, Budgets), ⚙ = Einstellungen; Strecken mit Abfahrt/Ankunft/Nummer je Verkehrsmittel; nächster Meilenstein auf der Übersicht; Einführung als Hinweise in der App.
 - [ ] **M4 Gemeinsam:** Firebase-Sync, Einladung per Link, Anmeldung (Apple/Google/E-Mail), Verknüpfung mit Person, „erfasst von“, Privat-Ausgaben bleiben lokal.
 - [ ] **Später:** Reisevergleich, Foto vom Beleg, Alltagsmodus mit Monatsbudget und Abos.
 

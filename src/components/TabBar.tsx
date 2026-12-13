@@ -18,10 +18,10 @@ export function TabBar() {
   );
   return (
     <nav className="tabbar" aria-label="Hauptnavigation">
-      <div className="tabbar__inner">
+      <div className="tabbar__inner" data-tour="tabs">
         {link(tabs[0]!)}
         {link(tabs[1]!)}
-        <button className="tab-plus" aria-label="Neue Ausgabe" onClick={() => navigate('/neu')}>
+        <button className="tab-plus" data-tour="add" aria-label="Neue Ausgabe" onClick={() => navigate('/neu')}>
           <Icon name="plus" strokeWidth={2.4} />
         </button>
         {link(tabs[2]!)}

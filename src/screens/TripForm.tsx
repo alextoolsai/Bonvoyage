@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CURRENCY_LIST, currencyName, hasEcbRate } from '../lib/currencies';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -9,7 +10,7 @@ import { addDays, daysInclusive, isValidISODate, todayISO } from '../lib/dates';
 import { centsToEurText, formatRate, parseEurText, parseRate } from '../lib/money';
 import type { BudgetMode, Person, Trip } from '../lib/types';
 
-const CURRENCIES = ['THB', 'EUR', 'USD', 'VND', 'IDR', 'JPY', 'GBP', 'CHF', 'LKR', 'MYR', 'PHP', 'SGD'];
+const CURRENCIES = CURRENCY_LIST.map((c) => c.code);
 
 /** Create (no trip) or edit an existing trip. */
 export function TripForm({ trip, participants, onboarding }: { trip?: Trip; participants?: Person[]; onboarding?: boolean }) {
@@ -91,8 +92,9 @@ export function TripForm({ trip, participants, onboarding }: { trip?: Trip; part
       <label className="field">
         <span className="field__label">Währung vor Ort</span>
         <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-          {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c}</option>)}
+          {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c} – {currencyName(c)}</option>)}
         </select>
+        {!hasEcbRate(currency) && <span className="hint" style={{ margin: '6px 4px 0', display: 'block' }}>Für {currency} gibt es keinen EZB-Kurs – den Kurs gibst du beim ersten Beleg selbst ein.</span>}
       </label>
       <div className="field">
         <span className="field__label">Budget in € (optional, dein Anteil)</span>

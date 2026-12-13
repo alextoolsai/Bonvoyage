@@ -1,28 +1,30 @@
 import { useState } from 'react';
-import { saveLeg } from '../db/repo';
+import { saveLeg, updateTrip } from '../db/repo';
 import { isValidISODate } from '../lib/dates';
-import { TRANSPORT_MODES, type Route } from '../lib/legs';
-import type { TransportMode } from '../lib/types';
+import type { Route } from '../lib/legs';
+import type { LegSegment, TransportMode, Trip } from '../lib/types';
+import { cleanSegments, JourneyEditor } from './JourneyEditor';
 import { Sheet } from './Sheet';
 import { TransportIcon } from './TransportIcon';
 
 /** Edit how you travel from one place to the next. */
 export function LegSheet({ route, tripId, onClose }: { route: Route; tripId: string; onClose: () => void }) {
-  const [modes, setModes] = useState<TransportMode[]>(route.leg?.modes ?? []);
+  const [segments, setSegments] = useState<LegSegment[]>(route.leg?.segments ?? route.leg?.modes.map((mode) => ({ mode })) ?? []);
   const [date, setDate] = useState(route.date);
   const [note, setNote] = useState(route.leg?.note ?? '');
-
-  const toggle = (m: TransportMode) => setModes((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  const firstDepart = segments[0]?.departAt?.slice(0, 10);
 
   async function save() {
+    const segs = cleanSegments(segments);
+    const day = firstDepart && isValidISODate(firstDepart) ? firstDepart : date;
     await saveLeg({
       id: route.leg?.id ?? crypto.randomUUID(),
       tripId,
       fromPlaceId: route.from.id,
       toPlaceId: route.to.id,
-      // keep the canonical order of the picker
-      modes: TRANSPORT_MODES.map((t) => t.mode).filter((m) => modes.includes(m)),
-      ...(date !== route.to.from ? { date } : {}),
+      modes: segs.map((s) => s.mode),
+      segments: segs,
+      ...(day !== route.to.from ? { date: day } : {}),
       note: note.trim(),
     });
     onClose();
@@ -30,24 +32,38 @@ export function LegSheet({ route, tripId, onClose }: { route: Route; tripId: str
 
   return (
     <Sheet title={`${route.from.name} → ${route.to.name}`} onClose={onClose}>
-      <span className="field__label">Verkehrsmittel (mehrere möglich)</span>
-      <div className="mode-grid">
-        {TRANSPORT_MODES.map(({ mode, label }) => (
-          <button key={mode} className="mode-option" aria-pressed={modes.includes(mode)} onClick={() => toggle(mode)}>
-            <TransportIcon mode={mode} className="mode-option__icon" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <label className="field" style={{ marginTop: 14 }}>
-        <span className="field__label">Reisetag</span>
-        <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="field">
+      <JourneyEditor segments={segments} onChange={setSegments} />
+      {!firstDepart && (
+        <label className="field" style={{ marginTop: 14 }}>
+          <span className="field__label">Reisetag</span>
+          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+      )}
+      <label className="field" style={firstDepart ? { marginTop: 14 } : undefined}>
         <span className="field__label">Notiz (optional)</span>
-        <input className="input" placeholder="z. B. Flug FD 3032, Abfahrt 8:30" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input className="input" placeholder="z. B. Abholung am Hotel" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <button className="btn" disabled={!isValidISODate(date)} onClick={save}>Speichern</button>
+    </Sheet>
+  );
+}
+
+/** Outbound or return journey of the whole trip (home ↔ first/last place). */
+export function TripJourneySheet({ trip, which, onClose }: { trip: Trip; which: 'outbound' | 'inbound'; onClose: () => void }) {
+  const [segments, setSegments] = useState<LegSegment[]>(trip[which] ?? []);
+  return (
+    <Sheet title={which === 'outbound' ? 'Hinreise' : 'Rückreise'} onClose={onClose}>
+      <JourneyEditor segments={segments} onChange={setSegments} />
+      <button
+        className="btn"
+        style={{ marginTop: 14 }}
+        onClick={async () => {
+          await updateTrip(trip.id, { [which]: cleanSegments(segments) });
+          onClose();
+        }}
+      >
+        Speichern
+      </button>
     </Sheet>
   );
 }

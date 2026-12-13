@@ -22,6 +22,9 @@ export interface Trip {
   defaultSplit?: SplitDefault;
   /** Optional budget per category for this trip, EUR cents (categoryId → cents). */
   categoryBudgets?: Record<string, number>;
+  /** Journey from home to the first place / back home (flight numbers, times). */
+  outbound?: LegSegment[];
+  inbound?: LegSegment[];
   archived: boolean;
   createdAt: number;
   updatedAt: number;
@@ -41,6 +44,14 @@ export interface Place {
 
 export type TransportMode = 'flight' | 'train' | 'bus' | 'car' | 'ferry' | 'scooter';
 
+/** One part of a journey, e.g. the ferry: number and local times ("2027-01-12T08:30"). */
+export interface LegSegment {
+  mode: TransportMode;
+  number?: string;
+  departAt?: string;
+  arriveAt?: string;
+}
+
 /** Travel between two consecutive places of a trip, e.g. Bangkok → Koh Chang by bus + ferry. */
 export interface Leg {
   id: string;
@@ -48,6 +59,8 @@ export interface Leg {
   fromPlaceId: string;
   toPlaceId: string;
   modes: TransportMode[];
+  /** Optional details per means of transport, in travel order. */
+  segments?: LegSegment[];
   /** Travel day; defaults to the start of the destination. */
   date?: ISODate;
   note: string;

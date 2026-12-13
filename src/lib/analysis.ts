@@ -12,9 +12,11 @@ export interface AnalysisFilter {
   /** 'all' or the id of the person who paid. */
   payer: string;
   scope: Scope;
+  /** Include prepaid costs (flight, insurance …); only with the whole-trip period. */
+  prepaid: boolean;
 }
 
-export const DEFAULT_FILTER: AnalysisFilter = { period: { kind: 'all' }, payment: 'all', payer: 'all', scope: 'me' };
+export const DEFAULT_FILTER: AnalysisFilter = { period: { kind: 'all' }, payment: 'all', payer: 'all', scope: 'me', prepaid: true };
 
 type TripLike = Pick<Trip, 'startDate' | 'endDate' | 'cardFeePct' | 'budgetMode' | 'budgetAmount'>;
 
@@ -30,11 +32,16 @@ export interface DayBar {
 }
 
 export interface Analysis {
-  from: ISODate;
-  to: ISODate;
+  /** Undefined before the trip has started (then only prepaid costs can be shown). */
+  from?: ISODate;
+  to?: ISODate;
   days: number;
+  /** On site + prepaid (if included). */
   total: number;
-  avgPerDay: number;
+  /** Prepaid part of `total`. */
+  prepaid: number;
+  /** On site only, per day of the range. */
+  avgPerDay?: number;
   /** Largest categories first; at most `maxSlices`, the rest summed up as 'rest'. */
   slices: CategorySlice[];
   byCategory: Map<string, number>;
@@ -77,29 +84,35 @@ export function analyze(
   maxSlices = 6,
 ): Analysis | undefined {
   const range = analysisRange(trip, places, filter.period, today);
-  if (!range) return undefined;
-  const { from, to } = range;
-  const rangeDays = daysInclusive(from, to);
+  const withPrepaid = filter.prepaid && filter.period.kind === 'all';
+  if (!range && !withPrepaid) return undefined;
+  const from = range?.from;
+  const to = range?.to;
+  const rangeDays = range ? daysInclusive(range.from, range.to) : 0;
   // For a place, only days that belong to it count (the transition day belongs to the later place).
-  const days = filter.period.kind === 'place'
-    ? Math.max(1, Array.from({ length: rangeDays }, (_, i) => addDays(from, i)).filter((d) => placeForDate(places, d)?.id === (filter.period as { placeId: string }).placeId).length)
+  const days = !range ? 0 : filter.period.kind === 'place'
+    ? Math.max(1, Array.from({ length: rangeDays }, (_, i) => addDays(range.from, i)).filter((d) => placeForDate(places, d)?.id === (filter.period as { placeId: string }).placeId).length)
     : rangeDays;
   const perDay = new Map<ISODate, number>();
   const byCategory = new Map<string, number>();
-  let total = 0, cash = 0, cardFees = 0;
+  let total = 0, cash = 0, cardFees = 0, prepaid = 0;
   let biggest: Analysis['biggest'];
 
   let prepaidAll = 0;
   for (const e of expenses) if (e.isPrepaid) prepaidAll += scopedEur(e, trip, meId, filter.scope);
 
   for (const e of expenses) {
-    if (e.isPrepaid) continue;
+    if (e.isPrepaid && !withPrepaid) continue;
     if (filter.payment !== 'all' && e.paymentMethod !== filter.payment) continue;
     if (filter.payer !== 'all' && e.payerId !== filter.payer) continue;
     const eur = scopedEur(e, trip, meId, filter.scope);
     const feeFactor = e.paymentMethod === 'card' && trip.cardFeePct > 0 ? trip.cardFeePct / (100 + trip.cardFeePct) : 0;
     let counted = 0;
-    for (const p of dayPortions(e)) {
+    // Prepaid costs count in full, but not per day.
+    if (e.isPrepaid) {
+      counted = eur;
+      prepaid += eur;
+    } else if (from && to) for (const p of dayPortions(e)) {
       if (p.date < from || p.date > to) continue;
       let weight = p.fraction;
       if (filter.period.kind === 'place') {
@@ -125,7 +138,7 @@ export function analyze(
   if (rest > 0) slices.push({ categoryId: 'rest', eur: rest });
 
   const bars: DayBar[] = Array.from({ length: rangeDays }, (_, i) => {
-    const date = addDays(from, i);
+    const date = addDays(from!, i);
     return { date, eur: perDay.get(date) ?? 0, isToday: date === today };
   });
   const budget = budgetTotal(trip);
@@ -133,7 +146,7 @@ export function analyze(
   const maxDay = bars.reduce<DayBar | undefined>((m, b) => (b.eur > (m?.eur ?? 0) ? b : m), undefined);
 
   return {
-    from, to, days, total, avgPerDay: total / days, slices, byCategory, bars,
+    from, to, days, total, prepaid, avgPerDay: days > 0 ? (total - prepaid) / days : undefined, slices, byCategory, bars,
     targetPerDay: budget > 0 ? (budget - prepaidAll) / tripDays : undefined,
     maxDay, cashShare: total > 0 ? cash / total : undefined, biggest, cardFees,
   };
@@ -156,7 +169,7 @@ export function comparePlaces(
     .map((place) => {
       const a = analyze(trip, places, expenses, meId, today, { ...filter, period: { kind: 'place', placeId: place.id } });
       if (!a) return undefined;
-      return { place, perDay: a.avgPerDay, byCat: new Map([...a.byCategory].map(([k, v]) => [k, v / a.days])) };
+      return { place, perDay: a.avgPerDay ?? 0, byCat: new Map([...a.byCategory].map(([k, v]) => [k, v / a.days])) };
     })
     .filter((x): x is NonNullable<typeof x> => !!x && x.perDay > 0);
   const rows = stats.map(({ place, perDay }) => ({ place, perDay }));
