@@ -36,6 +36,8 @@ export function ExpenseRow({ expense, data, date }: { expense: Expense; data: Tr
     if (r) placeTag = `${r.from.name} → ${r.to.name}`;
   } else if (assignment.kind === 'place') {
     placeTag = places.find((p) => p.id === assignment.placeId)?.name;
+  } else if (assignment.kind === 'custom') {
+    placeTag = assignment.shares.map((x) => `${places.find((p) => p.id === x.placeId)?.name ?? '?'} ${Math.round(x.pct)} %`).join(' · ');
   }
 
   const period = hasPeriod(expense) ? expense.period! : undefined;

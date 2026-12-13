@@ -11,6 +11,7 @@ import { SaveAnimation } from '../components/SaveAnimation';
 import { SplitSheet } from '../components/SplitSheet';
 import { AtmSheet } from '../components/AtmSheet';
 import { CategorySheet } from '../components/CategorySheet';
+import { PlaceSharesSheet } from '../components/PlaceSharesSheet';
 import { ACCOMMODATION_CATEGORY_ID, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
 import { unitLabel } from '../lib/periods';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
@@ -22,7 +23,7 @@ import { isEqualSplitOf, myShareMinor, splitEqual, splitOnlyMe } from '../lib/sp
 import type { BudgetMode, CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
-type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'newCategory' | 'assign' | 'split' | 'atm' | null;
+type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'newCategory' | 'assign' | 'placeShares' | 'split' | 'atm' | null;
 
 interface RateState {
   rate: number;
@@ -153,7 +154,7 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
       case 'route':
         return assignedRoute ? `${assignedRoute.from.name} → ${assignedRoute.to.name}` : 'Strecke';
       case 'custom':
-        return 'Mehrere Orte';
+        return assignment.shares.map((x) => `${places.find((p) => p.id === x.placeId)?.name ?? '?'} ${Math.round(x.pct)} %`).join(' · ');
     }
   })();
 
@@ -576,7 +577,34 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
               </div>
             </>
           )}
+          {places.length > 1 && (
+            <div className="card card--list" style={{ marginTop: 16 }}>
+              <button className="list-item" onClick={() => setSheet('placeShares')}>
+                <span className="list-item__main">
+                  Auf mehrere Orte verteilen …
+                  <span className="row__sub" style={{ display: 'block' }}>
+                    {assignment.kind === 'custom'
+                      ? assignment.shares.map((x) => `${places.find((p) => p.id === x.placeId)?.name ?? '?'} ${String(x.pct).replace('.', ',')} %`).join(' · ')
+                      : 'eigene Prozente, z. B. 70/30'}
+                  </span>
+                </span>
+                {assignment.kind === 'custom' && <Icon name="check" className="chev" />}
+              </button>
+            </div>
+          )}
         </Sheet>
+      )}
+
+      {sheet === 'placeShares' && (
+        <PlaceSharesSheet
+          places={places}
+          initial={assignmentFields(assignment).placeShares ?? []}
+          onClose={() => setSheet('assign')}
+          onSave={(shares) => {
+            setAssignment(shares.length === 1 && shares[0]!.pct === 100 ? { kind: 'place', placeId: shares[0]!.placeId } : { kind: 'custom', shares });
+            setSheet(null);
+          }}
+        />
       )}
 
       {sheet === 'date' && (

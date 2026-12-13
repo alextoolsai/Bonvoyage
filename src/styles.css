@@ -437,3 +437,4 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .color-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .color-row button { width: 30px; height: 30px; border-radius: 50%; }
 .color-row button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 2px; }
+.hint--warn { color: var(--warn-text-2); }

@@ -30,4 +30,11 @@ describe('assignment', () => {
   it('ignores shares of deleted places', () => {
     expect(placeSharesOf({ date: '2027-01-09', placeShares: [{ placeId: 'gone', pct: 100 }] }, places)).toEqual([{ placeId: 'bkk', pct: 100 }]);
   });
+  it('custom percentages: 70/30', () => {
+    const shares = [{ placeId: 'bkk', pct: 70 }, { placeId: 'kc', pct: 30 }];
+    const e = { date: '2027-01-09', ...assignmentFields({ kind: 'custom', shares }) };
+    expect(assignmentOf(e)).toEqual({ kind: 'custom', shares });
+    expect(placeFraction(e, places, 'bkk')).toBeCloseTo(0.7);
+    expect(placeFraction(e, places, 'kc')).toBeCloseTo(0.3);
+  });
 });
