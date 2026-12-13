@@ -423,7 +423,7 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .split-row { gap: 8px; }
 .split-row__input { display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-2); font-size: 14px; }
 .split-row__input .input { width: 92px; text-align: right; padding: 8px 10px; min-height: 40px; }
-.atm-btn span { font-size: 20px; line-height: 1; }
+.atm-btn span { font-size: 25px; line-height: 1; }
 
 /* Kategorien */
 .cat-row { gap: 14px; }
