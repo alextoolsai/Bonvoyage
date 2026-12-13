@@ -13,7 +13,9 @@ import { PLACE_COLORS } from '../lib/places';
 import type { Place } from '../lib/types';
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
 import { centsToEurText, parseEurText } from '../lib/money';
-import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, type Backup } from '../db/backup';
+import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, shareOrDownload, type Backup } from '../db/backup';
+import { csvFileName, expensesToCsv } from '../lib/csv';
+import { todayISO } from '../lib/dates';
 
 export function Menu({ data }: { data: TripData }) {
   const navigate = useNavigate();
@@ -36,6 +38,17 @@ export function Menu({ data }: { data: TripData }) {
       if (r === 'shared') setBackupMsg('Sicherung erstellt. Tipp: „In Dateien sichern“ → iCloud Drive.');
     } catch {
       setBackupMsg('Die Sicherung konnte nicht erstellt werden.');
+    }
+  }
+
+  async function doCsv() {
+    setBackupMsg(null);
+    const csv = expensesToCsv({ trip, expenses: data.expenses, categories: data.categoryById, persons: data.persons, places, meId: data.me.id });
+    try {
+      const r = await shareOrDownload(new File([csv], csvFileName(trip.name, todayISO()), { type: 'text/csv' }), `${trip.name} – Ausgaben`);
+      if (r === 'downloaded') setBackupMsg('CSV heruntergeladen.');
+    } catch {
+      setBackupMsg('Die CSV-Datei konnte nicht erstellt werden.');
     }
   }
 
@@ -155,6 +168,13 @@ export function Menu({ data }: { data: TripData }) {
             <span className="row__sub" style={{ display: 'block' }}>
               {lastBackup ? `Zuletzt: ${new Date(lastBackup).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Noch nie gesichert'}
             </span>
+          </span>
+          <Icon name="chevron" className="chev" />
+        </button>
+        <button className="list-item" onClick={() => void doCsv()}>
+          <span className="list-item__main">
+            Diese Reise als CSV
+            <span className="row__sub" style={{ display: 'block' }}>Für Excel oder Numbers · {data.expenses.length} Ausgaben</span>
           </span>
           <Icon name="chevron" className="chev" />
         </button>

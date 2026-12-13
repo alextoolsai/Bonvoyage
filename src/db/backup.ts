@@ -65,25 +65,27 @@ export function backupFileName(date = todayISO()): string {
  */
 export async function exportBackupFile(): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const backup = await createBackup();
-  const file = new File([JSON.stringify(backup)], backupFileName(), { type: 'application/json' });
-  let result: 'shared' | 'downloaded' | 'cancelled';
+  const result = await shareOrDownload(new File([JSON.stringify(backup)], backupFileName(), { type: 'application/json' }), 'BonVoyage-Sicherung');
+  if (result !== 'cancelled') await db.settings.put({ key: SETTING_LAST_BACKUP, value: Date.now() });
+  return result;
+}
+
+/** iOS share sheet ("In Dateien sichern", AirDrop …) where possible, otherwise a normal download. */
+export async function shareOrDownload(file: File, title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'BonVoyage-Sicherung' });
-      result = 'shared';
+      await navigator.share({ files: [file], title });
+      return 'shared';
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return 'cancelled';
       throw e;
     }
-  } else {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    result = 'downloaded';
   }
-  await db.settings.put({ key: SETTING_LAST_BACKUP, value: Date.now() });
-  return result;
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return 'downloaded';
 }
