@@ -1,4 +1,5 @@
 import type { Category, LearnedRule } from './types';
+import { DICTIONARY } from './dictionary';
 
 type Def = [id: string, emoji: string, name: string, color: string, keywords: string[], defaultSplit?: 'me' | 'equal'];
 
@@ -60,10 +61,31 @@ export interface CategorySuggestion {
   source: 'rule' | 'auto';
 }
 
+/** Damerau-Levenshtein distance (optimal string alignment), capped for speed. */
+export function editDistance(a: string, b: string, max = 2): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
+      d[i]![j] = v;
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/** All terms of a category: built-in dictionary plus its own (user-editable) keywords. */
+export function categoryTerms(c: Pick<Category, 'id' | 'keywords'>): string[] {
+  return [...new Set([...(DICTIONARY[c.id] ?? []), ...c.keywords].map(normalizeTerm).filter(Boolean))];
+}
+
 /**
- * Suggests a category for a description: learned rules first, then the keyword dictionary.
- * Keywords match on word starts; the keyword appearing first in the text wins.
- * (Typo tolerance and the full dictionary follow in milestone 2.)
+ * Suggests a category for a description: learned rules first, then the dictionary.
+ * Terms match on word starts; the term appearing first in the text wins (ties → longer term).
+ * Without an exact hit, single words of 5+ letters may differ by one typo (8+ letters: two).
  */
 export function suggestCategory(
   description: string,
@@ -76,20 +98,35 @@ export function suggestCategory(
   const rule = rules.find((r) => r.term === text);
   if (rule && categories.some((c) => c.id === rule.categoryId)) return { categoryId: rule.categoryId, source: 'rule' };
 
-  // Hyphens count as word separators ("Thai-Massage"), but keywords like "7-eleven" still match as typed.
+  // Hyphens count as word separators ("Thai-Massage"), but terms like "7-eleven" still match as typed.
   const variants = [` ${text} `, ` ${text.replace(/-/g, ' ')} `];
+  const termsByCat = categories.map((c) => ({ id: c.id, terms: categoryTerms(c) }));
   let best: { id: string; pos: number; len: number } | undefined;
-  for (const c of categories) {
-    for (const kw of c.keywords) {
-      const k = normalizeTerm(kw);
-      if (!k) continue;
+  for (const { id, terms } of termsByCat) {
+    for (const k of terms) {
       for (const v of variants) {
         const pos = v.indexOf(` ${k}`); // word-start match, also finds "massagen"
         if (pos < 0) continue;
-        // The keyword that appears first in the description wins ("Grab zum Hotel" → transport); ties → longer keyword.
-        if (!best || pos < best.pos || (pos === best.pos && k.length > best.len)) best = { id: c.id, pos, len: k.length };
+        if (!best || pos < best.pos || (pos === best.pos && k.length > best.len)) best = { id, pos, len: k.length };
       }
     }
   }
-  return best ? { categoryId: best.id, source: 'auto' } : undefined;
+  if (best) return { categoryId: best.id, source: 'auto' };
+
+  // Typo tolerance: compare each word with single-word terms of similar length.
+  const words = text.replace(/-/g, ' ').split(' ');
+  let fuzzy: { id: string; wordIdx: number; dist: number } | undefined;
+  words.forEach((w, wordIdx) => {
+    if (w.length < 5) return;
+    const max = w.length >= 8 ? 2 : 1;
+    for (const { id, terms } of termsByCat) {
+      for (const k of terms) {
+        if (k.includes(' ') || k.length < 5) continue;
+        const dist = editDistance(w, k, max);
+        if (dist > max) continue;
+        if (!fuzzy || wordIdx < fuzzy.wordIdx || (wordIdx === fuzzy.wordIdx && dist < fuzzy.dist)) fuzzy = { id, wordIdx, dist };
+      }
+    }
+  });
+  return fuzzy ? { categoryId: fuzzy.id, source: 'auto' } : undefined;
 }

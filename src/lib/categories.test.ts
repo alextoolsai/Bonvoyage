@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCategories, normalizeTerm, suggestCategory } from './categories';
+import { defaultCategories, editDistance, normalizeTerm, suggestCategory } from './categories';
+import { dictionarySize } from './dictionary';
 
 const cats = defaultCategories();
 const nameOf = (d: string, rules = [] as { term: string; categoryId: string }[]) =>
@@ -28,5 +29,33 @@ describe('categories', () => {
   it('returns nothing for unknown text', () => {
     expect(suggestCategory('xyz', cats, [])).toBeUndefined();
     expect(suggestCategory('', cats, [])).toBeUndefined();
+  });
+});
+
+describe('dictionary and typos', () => {
+  const cats = defaultCategories();
+  const cat = (text: string) => cats.find((c) => c.id === suggestCategory(text, cats, [])?.categoryId)?.name;
+  it('has around 400+ built-in terms', () => {
+    expect(dictionarySize()).toBeGreaterThan(400);
+  });
+  it('knows Thai dishes, shops and transport', () => {
+    expect(cat('Khao Soi')).toBe('Restaurants & Cafés');
+    expect(cat('Lomprayah Koh Tao')).toBe('Fernverkehr');
+    expect(cat('Songthaew')).toBe('Lokaler Transport');
+    expect(cat('Boots')).toBe('Drogerie & Hygiene');
+    expect(cat('Bootstour')).toBe('Aktivitäten & Touren');
+    expect(cat('Eistee')).toBe('Lebensmittel & Supermarkt');
+    expect(cat('Suppe')).toBe('Restaurants & Cafés');
+  });
+  it('tolerates typos', () => {
+    expect(cat('Massgae')).toBe('Massage & Wellness');
+    expect(cat('Restaurnt')).toBe('Restaurants & Cafés');
+    expect(cat('Sonencreme')).toBe('Drogerie & Hygiene');
+    expect(cat('xyz')).toBeUndefined();
+  });
+  it('computes edit distances with transpositions', () => {
+    expect(editDistance('massage', 'massgae')).toBe(1);
+    expect(editDistance('abc', 'abc')).toBe(0);
+    expect(editDistance('kitten', 'sitting')).toBe(3);
   });
 });

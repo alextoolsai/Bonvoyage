@@ -10,6 +10,7 @@ import { Sheet } from '../components/Sheet';
 import { SaveAnimation } from '../components/SaveAnimation';
 import { SplitSheet } from '../components/SplitSheet';
 import { AtmSheet } from '../components/AtmSheet';
+import { CategorySheet } from '../components/CategorySheet';
 import { ACCOMMODATION_CATEGORY_ID, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
 import { unitLabel } from '../lib/periods';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
@@ -21,7 +22,7 @@ import { isEqualSplitOf, myShareMinor, splitEqual, splitOnlyMe } from '../lib/sp
 import type { BudgetMode, CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
-type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | 'split' | 'atm' | null;
+type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'newCategory' | 'assign' | 'split' | 'atm' | null;
 
 interface RateState {
   rate: number;
@@ -495,9 +496,22 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
                 {c.name}
               </button>
             ))}
+            <button className="cat-option cat-option--new" onClick={() => setSheet('newCategory')}>
+              <span className="emoji-tile">＋</span>
+              Neue Kategorie
+            </button>
           </div>
-          <p className="hint" style={{ marginTop: 12 }}>Deine Wahl wird für diese Beschreibung gemerkt. Eigene Kategorien folgen in Meilenstein 2.</p>
+          <p className="hint" style={{ marginTop: 12 }}>Deine Wahl wird für diese Beschreibung gemerkt.</p>
         </Sheet>
+      )}
+
+      {sheet === 'newCategory' && (
+        <CategorySheet
+          categories={categories}
+          tripId={trip.id}
+          onClose={() => setSheet(null)}
+          onSaved={(c) => setManualCat(c.id)}
+        />
       )}
 
       {sheet === 'atm' && <AtmSheet trip={trip} meId={me.id} onClose={() => setSheet(null)} onSaved={() => navigate('/tage', { replace: true })} />}

@@ -1,8 +1,8 @@
 import { db } from './db';
 import { todayISO } from '../lib/dates';
 import { fetchEcbRate, isRateFinal, rateQueryDate } from '../lib/rates';
-import { normalizeTerm } from '../lib/categories';
-import type { Expense, ISODate, Leg, Person, Place, Settlement, Trip, BudgetMode } from '../lib/types';
+import { normalizeTerm, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
+import type { Category, Expense, ISODate, Leg, Person, Place, Settlement, Trip, BudgetMode } from '../lib/types';
 import { settlementForItem, type OpenItem } from '../lib/balances';
 
 // ---------- settings ----------
@@ -278,4 +278,34 @@ export async function addSettlement(s: Settlement): Promise<void> {
 
 export async function deleteSettlement(id: string): Promise<void> {
   await db.settlements.delete(id);
+}
+
+// ---------- categories ----------
+
+export async function saveCategory(c: Category): Promise<void> {
+  await db.categories.put(c);
+}
+
+/** Expenses that the new/changed category would match by its terms and that were not chosen by hand. */
+export async function expensesMatchingCategory(category: Category, tripId: string): Promise<Expense[]> {
+  const list = await db.expenses.where('tripId').equals(tripId).filter((e) => !e.deletedAt).toArray();
+  return list.filter(
+    (e) => e.categoryId !== category.id && e.categorySource === 'auto' && suggestCategory(e.description, [category], [])?.categoryId === category.id,
+  );
+}
+
+export async function recategorize(expenseIds: string[], categoryId: string): Promise<void> {
+  const now = Date.now();
+  await db.expenses.where('id').anyOf(expenseIds).modify({ categoryId, updatedAt: now });
+}
+
+/** Deletes a category; its expenses and learned rules move to `targetId` (delete = merge into target). */
+export async function deleteCategory(id: string, targetId: string): Promise<void> {
+  if (id === OTHER_CATEGORY_ID || id === targetId) throw new Error('Diese Kategorie kann nicht gelöscht werden.');
+  await db.transaction('rw', db.categories, db.expenses, db.learnedRules, async () => {
+    const now = Date.now();
+    await db.expenses.filter((e) => e.categoryId === id).modify({ categoryId: targetId, updatedAt: now });
+    await db.learnedRules.filter((r) => r.categoryId === id).modify({ categoryId: targetId });
+    await db.categories.delete(id);
+  });
 }

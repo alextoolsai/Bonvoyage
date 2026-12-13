@@ -6,6 +6,7 @@ import { Menu } from './screens/Menu';
 import { Overview } from './screens/Overview';
 import { Placeholder } from './screens/Placeholder';
 import { Balances } from './screens/Balances';
+import { Categories } from './screens/Categories';
 import { QuickEntry } from './screens/QuickEntry';
 import { Trash } from './screens/Trash';
 import { TripForm } from './screens/TripForm';
@@ -36,6 +37,7 @@ function Shell() {
         <Route path="/reise" element={<TripForm key={data.trip.id} trip={data.trip} participants={data.participants} />} />
         <Route path="/reise/neu" element={<TripForm key="new" />} />
         <Route path="/papierkorb" element={<Trash data={data} />} />
+        <Route path="/kategorien" element={<Categories data={data} />} />
         <Route path="*" element={<Overview data={data} />} />
       </Routes>
       {TAB_PATHS.includes(pathname) && <TabBar />}

@@ -424,3 +424,16 @@ button.qe__big--active { border-bottom-color: var(--accent); border-radius: 0; }
 .split-row__input { display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-2); font-size: 14px; }
 .split-row__input .input { width: 92px; text-align: right; padding: 8px 10px; min-height: 40px; }
 .atm-btn span { font-size: 20px; line-height: 1; }
+
+/* Kategorien */
+.cat-row { gap: 14px; }
+.cat-option--new { color: var(--accent-strong); }
+.cat-edit__head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.cat-edit__emoji { flex: none; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--c) var(--tint-pct), var(--tint-base)); display: grid; place-items: center; }
+.cat-edit__emoji input { width: 100%; height: 100%; border: 0; background: transparent; text-align: center; font-size: 28px; padding: 0; }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.emoji-grid button { height: 40px; border-radius: 10px; font-size: 22px; }
+.emoji-grid button[aria-pressed='true'] { background: var(--accent-soft); outline: 2px solid var(--accent); }
+.color-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.color-row button { width: 30px; height: 30px; border-radius: 50%; }
+.color-row button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 2px; }

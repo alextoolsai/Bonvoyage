@@ -112,6 +112,10 @@ export function Menu({ data }: { data: TripData }) {
 
       <h2 className="section-title">App</h2>
       <div className="card card--list">
+        <button className="list-item" onClick={() => navigate('/kategorien')}>
+          <span className="list-item__main">Kategorien</span>
+          <Icon name="chevron" className="chev" />
+        </button>
         <button className="list-item" onClick={() => navigate('/papierkorb')}>
           <span className="list-item__main">Papierkorb</span>
           <span className="list-item__value">{trashCount}</span>
