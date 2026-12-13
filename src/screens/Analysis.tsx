@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { TripData } from '../data/useTripData';
 import { subBudgets } from '../lib/budget';
@@ -229,26 +229,46 @@ function Kpi({ label, value, sub, onClick }: { label: string; value: string; sub
 }
 
 /** Ring chart of the category slices (own SVG, no library). */
+const SWEEP_MS = 900;
+
 function Donut({ a, color }: { a: AnalysisResult; color: (id: string) => string }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   let offset = 0;
+  // 'start' → ring empty, 'sweep' → segments draw one after another (clockwise), 'done' → later changes animate briefly.
+  const [phase, setPhase] = useState<'start' | 'sweep' | 'done'>(() =>
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'done' : 'start');
+  useEffect(() => {
+    if (phase !== 'start') return;
+    // Short delay so the empty ring is painted first (also works where animation frames are paused).
+    const t = setTimeout(() => setPhase('sweep'), 60);
+    return () => clearTimeout(t);
+  }, [phase]);
+  useEffect(() => {
+    if (phase !== 'sweep') return;
+    const t = setTimeout(() => setPhase('done'), SWEEP_MS + 50);
+    return () => clearTimeout(t);
+  }, [phase]);
   return (
     <div className="donut">
       <svg viewBox="0 0 140 140" role="img" aria-label={`Ausgaben nach Kategorie, gesamt ${formatEurWhole(a.total)}`}>
         <g transform="rotate(-90 70 70)">
           {a.slices.map((s) => {
             const len = (s.eur / a.total) * c;
+            const shown = phase === 'start' ? 0 : len;
+            const transition = phase === 'sweep'
+              ? `stroke-dasharray ${(len / c) * SWEEP_MS}ms linear ${(offset / c) * SWEEP_MS}ms`
+              : phase === 'done' ? 'stroke-dasharray 0.35s ease, stroke-dashoffset 0.35s ease' : 'none';
             const el = (
               <circle key={s.categoryId} cx="70" cy="70" r={r} fill="none" stroke={color(s.categoryId)} strokeWidth="22"
-                strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} />
+                style={{ strokeDasharray: `${shown} ${c - shown}`, strokeDashoffset: -offset, transition }} />
             );
             offset += len;
             return el;
           })}
         </g>
       </svg>
-      <div className="donut__center">
+      <div className={`donut__center${phase === 'start' ? ' donut__center--hidden' : ''}`}>
         <span className="donut__total">{formatEurWhole(a.total)}</span>
         {a.avgPerDay !== undefined ? <span className="donut__avg">Ø {formatEurWhole(a.avgPerDay)} / Tag</span> : <span className="donut__avg">vorab</span>}
       </div>
