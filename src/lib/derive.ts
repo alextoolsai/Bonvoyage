@@ -15,7 +15,10 @@ export function myEur(expense: Expense, trip: Pick<Trip, 'cardFeePct'>, meId: st
 /** Short category label for list rows: "Lebensmittel & Supermarkt" → "Lebensmittel". */
 export function shortCategoryName(category: Pick<Category, 'name'> | undefined): string {
   if (!category) return 'Ohne Kategorie';
-  return category.name.length > 19 ? category.name.split(' & ')[0]! : category.name;
+  if (category.name.length <= 19) return category.name;
+  const [first, second] = category.name.split(' & ');
+  // "Bank- & Automatengebühren": the first part is only a word stem → use the second one.
+  return first!.endsWith('-') && second ? second : first!;
 }
 
 /** Sum of my EUR cents over a list of expenses (rounding happens only at display). */

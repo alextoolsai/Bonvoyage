@@ -9,6 +9,7 @@ import { Keypad } from '../components/Keypad';
 import { Sheet } from '../components/Sheet';
 import { SaveAnimation } from '../components/SaveAnimation';
 import { SplitSheet } from '../components/SplitSheet';
+import { AtmSheet } from '../components/AtmSheet';
 import { ACCOMMODATION_CATEGORY_ID, OTHER_CATEGORY_ID, suggestCategory } from '../lib/categories';
 import { unitLabel } from '../lib/periods';
 import { addDays, formatRelativeDay, formatShortDate, isValidISODate, todayISO } from '../lib/dates';
@@ -20,7 +21,7 @@ import { isEqualSplitOf, myShareMinor, splitEqual, splitOnlyMe } from '../lib/sp
 import type { BudgetMode, CategorySource, Expense, ISODate, PaymentMethod, Split } from '../lib/types';
 
 type SplitChoice = 'me' | 'equal' | 'custom';
-type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | 'split' | null;
+type SheetName = 'currency' | 'date' | 'rate' | 'category' | 'assign' | 'split' | 'atm' | null;
 
 interface RateState {
   rate: number;
@@ -280,7 +281,11 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
           <Icon name="close" />
         </button>
         <h1>{existing ? 'Ausgabe bearbeiten' : 'Neue Ausgabe'}</h1>
-        <span />
+        {existing ? <span /> : (
+          <button className="round-btn atm-btn" aria-label="Geld abgehoben" onClick={() => { setAmountActive(false); setSheet('atm'); }}>
+            <span aria-hidden="true">🏧</span>
+          </button>
+        )}
       </div>
 
       <div
@@ -494,6 +499,8 @@ function ExpenseForm({ data, existing }: { data: TripData; existing?: Expense })
           <p className="hint" style={{ marginTop: 12 }}>Deine Wahl wird für diese Beschreibung gemerkt. Eigene Kategorien folgen in Meilenstein 2.</p>
         </Sheet>
       )}
+
+      {sheet === 'atm' && <AtmSheet trip={trip} meId={me.id} onClose={() => setSheet(null)} onSaved={() => navigate('/tage', { replace: true })} />}
 
       {sheet === 'split' && (
         <SplitSheet

@@ -26,5 +26,6 @@ describe('derive', () => {
   it('shortens long category names', () => {
     expect(shortCategoryName({ name: 'Lebensmittel & Supermarkt' })).toBe('Lebensmittel');
     expect(shortCategoryName({ name: 'Restaurants & Cafés' })).toBe('Restaurants & Cafés');
+    expect(shortCategoryName({ name: 'Bank- & Automatengebühren' })).toBe('Automatengebühren');
   });
 });
