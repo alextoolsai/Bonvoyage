@@ -19,11 +19,12 @@ export function Days({ data }: { data: TripData }) {
   const [editRoute, setEditRoute] = useState<Route | null>(null);
   const placeFilter = params.get('ort');
   const routeFilter = params.get('strecke');
+  const catFilter = params.get('kat');
   const today = todayISO();
   const selectedRoute = routeFilter ? routes.find((r) => r.key === routeFilter) : undefined;
 
-  let filtered = expenses;
-  if (selectedRoute) filtered = expenses.filter((e) => e.routeKey === selectedRoute.key || (e.date === selectedRoute.date && !e.routeKey));
+  let filtered = catFilter ? expenses.filter((e) => e.categoryId === catFilter) : expenses;
+  if (selectedRoute) filtered = filtered.filter((e) => e.routeKey === selectedRoute.key || (e.date === selectedRoute.date && !e.routeKey));
 
   const byDate = groupByListDate(filtered);
   if (placeFilter) {
@@ -81,6 +82,15 @@ export function Days({ data }: { data: TripData }) {
               </button>
             ),
           )}
+        </div>
+      )}
+
+      {catFilter && (
+        <div className="filter-note">
+          <span>
+            {data.categoryById.get(catFilter)?.emoji} {data.categoryById.get(catFilter)?.name ?? 'Kategorie'}
+          </span>
+          <button className="link" onClick={() => setParams({})}>Filter aufheben</button>
         </div>
       )}
 

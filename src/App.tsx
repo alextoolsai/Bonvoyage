@@ -4,8 +4,8 @@ import { useTripData } from './data/useTripData';
 import { Days } from './screens/Days';
 import { Menu } from './screens/Menu';
 import { Overview } from './screens/Overview';
-import { Placeholder } from './screens/Placeholder';
 import { Balances } from './screens/Balances';
+import { Analysis } from './screens/Analysis';
 import { Categories } from './screens/Categories';
 import { QuickEntry } from './screens/QuickEntry';
 import { Trash } from './screens/Trash';
@@ -29,7 +29,7 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Overview data={data} />} />
         <Route path="/tage" element={<Days data={data} />} />
-        <Route path="/analyse" element={<Placeholder title="Analyse" emoji="📊" text="Ring, Tagesbalken und Ortsvergleich kommen in Meilenstein 3." />} />
+        <Route path="/analyse" element={<Analysis data={data} />} />
         <Route path="/salden" element={<Balances data={data} />} />
         <Route path="/neu" element={<QuickEntry data={data} />} />
         <Route path="/ausgabe/:id" element={<QuickEntry data={data} />} />

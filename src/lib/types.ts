@@ -20,6 +20,8 @@ export interface Trip {
   cardFeePct: number;
   participantIds: string[];
   defaultSplit?: SplitDefault;
+  /** Optional budget per category for this trip, EUR cents (categoryId → cents). */
+  categoryBudgets?: Record<string, number>;
   archived: boolean;
   createdAt: number;
   updatedAt: number;
