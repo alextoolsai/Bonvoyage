@@ -12,6 +12,7 @@ export function LegSheet({ route, tripId, onClose }: { route: Route; tripId: str
   const [segments, setSegments] = useState<LegSegment[]>(route.leg?.segments ?? route.leg?.modes.map((mode) => ({ mode })) ?? []);
   const [date, setDate] = useState(route.date);
   const [note, setNote] = useState(route.leg?.note ?? '');
+  const [showNote, setShowNote] = useState(Boolean(route.leg?.note));
   const firstDepart = segments[0]?.departAt?.slice(0, 10);
 
   async function save() {
@@ -39,10 +40,14 @@ export function LegSheet({ route, tripId, onClose }: { route: Route; tripId: str
           <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       )}
-      <label className="field" style={firstDepart ? { marginTop: 14 } : undefined}>
-        <span className="field__label">Notiz (optional)</span>
-        <input className="input" placeholder="z. B. Abholung am Hotel" value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      {showNote ? (
+        <label className="field" style={firstDepart ? { marginTop: 14 } : undefined}>
+          <span className="field__label">Notiz (optional)</span>
+          <input className="input" autoFocus={!note} placeholder="z. B. Abholung am Hotel" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      ) : (
+        <button type="button" className="link" style={{ display: 'block', margin: '14px 4px 4px' }} onClick={() => setShowNote(true)}>+ Notiz</button>
+      )}
       <button className="btn" disabled={!isValidISODate(date)} onClick={save}>Speichern</button>
     </Sheet>
   );
