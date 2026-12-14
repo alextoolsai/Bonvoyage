@@ -76,15 +76,7 @@ export function TripMapPage({ data }: { data: TripData }) {
   const km = lines.reduce((s, l) => s + distanceKm(l.from, l.to), 0);
 
   return (
-    <div className="page page--plain map-page">
-      <div className="topbar">
-        <button className="round-btn" aria-label="Zurück" onClick={() => navigate(-1)}><Icon name="back" /></button>
-        <h1>{trip.name}</h1>
-        <button className="round-btn" aria-label={showAll ? 'Auf die Reiseorte zoomen' : 'Alles inklusive Zuhause zeigen'} onClick={() => setShowAll((v) => !v)}>
-          <span aria-hidden="true">{showAll ? '⤡' : '⤢'}</span>
-        </button>
-      </div>
-
+    <div className="map-page">
       <MapCanvas
         pins={pins}
         lines={lines}
@@ -92,27 +84,45 @@ export function TripMapPage({ data }: { data: TripData }) {
         focus={showAll ? undefined : located.map((p) => at(p)!)}
         onPin={(id) => setSel(id === 'home' ? { kind: 'home' } : { kind: 'place', id })}
         onLine={(id) => setSel(id === 'out' || id === 'in' ? { kind: id } : { kind: 'route', key: id })}
+        controls={home ? (
+          <button
+            type="button"
+            className={`map-ctrl__btn${showAll ? ' map-ctrl__btn--on' : ''}`}
+            aria-label={showAll ? 'Nur die Reiseorte zeigen' : 'Mit Zuhause zeigen'}
+            aria-pressed={showAll}
+            onClick={() => setShowAll((v) => !v)}
+          >
+            <span aria-hidden="true">🏠</span>
+          </button>
+        ) : undefined}
       >
-        <div className="map-summary">
-          <strong>{places.length} {places.length === 1 ? 'Ort' : 'Orte'}</strong> · {lines.length} {lines.length === 1 ? 'Strecke' : 'Strecken'}
-          {km > 0 && <> · ≈ {nf.format(km)} km</>}
+        <div className="map-top map-overlay">
+          <button className="map-glass map-top__back" aria-label="Zurück" onClick={() => navigate(-1)}><Icon name="back" /></button>
+          <div className="map-glass map-top__title">
+            <strong>{trip.name}</strong>
+            <span>
+              {places.length} {places.length === 1 ? 'Ort' : 'Orte'} · {lines.length} {lines.length === 1 ? 'Strecke' : 'Strecken'}
+              {km > 0 && <> · ≈ {nf.format(km)} km</>}
+            </span>
+          </div>
         </div>
-        <span className="map-credit">Kartendaten: Natural Earth · GeoNames</span>
-      </MapCanvas>
-
-      {(missing.length > 0 || !home) && (
-        <div className="map-todo">
-          {missing.length > 0 && (
-            <p>
-              Ohne Position:{' '}
-              {missing.map((p, i) => (
-                <span key={p.id}>{i > 0 && ', '}<button className="link" onClick={() => setEditPlace(p)}>{p.name}</button></span>
-              ))}
-            </p>
+        <div className="map-bottom map-overlay">
+          {(missing.length > 0 || !home) && (
+            <div className="map-glass map-todo">
+              {missing.length > 0 && (
+                <p>
+                  📍 Ohne Position:{' '}
+                  {missing.map((p, i) => (
+                    <span key={p.id}>{i > 0 && ', '}<button className="link" onClick={() => setEditPlace(p)}>{p.name}</button></span>
+                  ))}
+                </p>
+              )}
+              {!home && <p>🏠 <button className="link" onClick={() => setEditHome(true)}>Zuhause festlegen</button> – dann erscheinen Hin- und Rückreise.</p>}
+            </div>
           )}
-          {!home && <p><button className="link" onClick={() => setEditHome(true)}>Zuhause festlegen</button> – dann erscheinen Hin- und Rückreise.</p>}
+          <span className="map-credit">Kartendaten: Natural Earth · GeoNames</span>
         </div>
-      )}
+      </MapCanvas>
 
       {sel?.kind === 'place' && (() => {
         const p = places.find((x) => x.id === sel.id);
