@@ -9,6 +9,7 @@ import type { TripData } from '../data/useTripData';
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme';
 import { exportBackupFile, parseBackup, restoreBackup, SETTING_LAST_BACKUP, shareOrDownload, type Backup } from '../db/backup';
 import { csvFileName, expensesToCsv } from '../lib/csv';
+import { tripToXlsx, xlsxFileName } from '../lib/excelExport';
 import { todayISO } from '../lib/dates';
 import { restartTutorial } from '../components/Tutorial';
 import { HomeSheet } from '../components/HomeSheet';
@@ -37,6 +38,18 @@ export function Settings({ data }: { data: TripData }) {
       if (r === 'shared') setBackupMsg('Sicherung erstellt. Tipp: „In Dateien sichern“ → iCloud Drive.');
     } catch {
       setBackupMsg('Die Sicherung konnte nicht erstellt werden.');
+    }
+  }
+
+  async function doExcel() {
+    setBackupMsg(null);
+    try {
+      const bytes = tripToXlsx({ trip, expenses: data.expenses, categories: data.categoryById, persons: data.persons, places, meId: data.me.id }, todayISO());
+      const file = new File([bytes], xlsxFileName(trip.name, todayISO()), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const r = await shareOrDownload(file, `${trip.name} – Ausgaben`);
+      if (r === 'downloaded') setBackupMsg('Excel-Datei heruntergeladen.');
+    } catch {
+      setBackupMsg('Die Excel-Datei konnte nicht erstellt werden.');
     }
   }
 
@@ -126,10 +139,17 @@ export function Settings({ data }: { data: TripData }) {
           </span>
           <Icon name="chevron" className="chev" />
         </button>
+        <button className="list-item" onClick={() => void doExcel()}>
+          <span className="list-item__main">
+            Diese Reise als Excel
+            <span className="row__sub" style={{ display: 'block' }}>Übersicht und alle {data.expenses.length} Ausgaben · Excel oder Numbers</span>
+          </span>
+          <Icon name="chevron" className="chev" />
+        </button>
         <button className="list-item" onClick={() => void doCsv()}>
           <span className="list-item__main">
-            Diese Reise als CSV
-            <span className="row__sub" style={{ display: 'block' }}>Für Excel oder Numbers · {data.expenses.length} Ausgaben</span>
+            Rohdaten als CSV
+            <span className="row__sub" style={{ display: 'block' }}>Ohne Gestaltung, für andere Programme</span>
           </span>
           <Icon name="chevron" className="chev" />
         </button>
